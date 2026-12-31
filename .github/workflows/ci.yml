@@ -54,7 +54,8 @@ jobs:
       postgres:
         image: postgres:17
         env:
-          POSTGRES_PASSWORD: ci-only
+          # Empty throwaway database, reachable only from this job. No password needed.
+          POSTGRES_HOST_AUTH_METHOD: trust
         ports: ["5432:5432"]
         options: >-
           --health-cmd pg_isready
@@ -69,7 +70,6 @@ jobs:
         env:
           PGHOST: localhost
           PGUSER: postgres
-          PGPASSWORD: ci-only
         run: |
           for file in supabase/migrations/*.sql; do
             psql --set ON_ERROR_STOP=1 --file "$file"
