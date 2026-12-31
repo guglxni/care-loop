@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect } from "react"
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from "react-router-dom"
 import { AppShell } from "@/components/layout/AppShell"
+import { DemoGate } from "@/components/layout/DemoGate"
 import { LandingPage } from "@/pages/landing/LandingPage"
 import { ProposalPage } from "@/pages/proposal/ProposalPage"
 import { DoseTrackerProvider } from "@/state/dose-tracker"
@@ -70,7 +71,13 @@ export default function App() {
         <Routes>
           <Route path="/" element={<LandingPage />} />
           <Route path="/for-curafamily" element={<ProposalPage />} />
-          <Route element={<AppShell />}>
+          <Route
+            element={
+              <DemoGate>
+                <AppShell />
+              </DemoGate>
+            }
+          >
             {APP_PAGES.map((page) => (
               <Route
                 key={page.path}

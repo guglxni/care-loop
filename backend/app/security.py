@@ -6,7 +6,8 @@ Every route is denied unless the caller presents a key:
 * ``CARE_LOOP_AGENT_KEY`` is for the voice agent's tools. It reaches only
   ``AGENT_ENDPOINTS``, so a leaked agent key cannot place calls, edit the
   profile, link phones, or reset the demo.
-* The Bolna webhook is the one exception. It checks ``BOLNA_WEBHOOK_SECRET``.
+* The Bolna webhook is an exception. It checks ``BOLNA_WEBHOOK_SECRET``.
+* A hosted demo can also set ``DEMO_PASSCODE``. See ``app/demo_access.py``.
 
 When a key is not configured, only a direct request from this machine is
 accepted. A tunnel or reverse proxy also connects from loopback, so its
@@ -20,6 +21,7 @@ from urllib.parse import urlsplit
 
 from flask import Flask, current_app, request
 
+from app.demo_access import DEMO_ENDPOINTS, SIGN_IN_ENDPOINTS, has_demo_session
 from app.errors import ForbiddenError, UnauthorizedError
 
 MIN_KEY_LENGTH = 32
@@ -61,7 +63,7 @@ def register_security(app: Flask) -> None:
     @app.before_request
     def guard_request() -> None:
         # The webhook route verifies its own secret.
-        if request.endpoint != WEBHOOK_ENDPOINT:
+        if request.endpoint != WEBHOOK_ENDPOINT and request.endpoint not in SIGN_IN_ENDPOINTS:
             _authorize()
         _reject_cross_site_write()
         if request.endpoint == DOCUMENT_ENDPOINT:
@@ -114,6 +116,11 @@ def _authorize() -> None:
             raise ForbiddenError("This key cannot use this route")
         log_denied("bad_key")
         raise UnauthorizedError("API key does not match")
+    if has_demo_session():
+        if request.endpoint in DEMO_ENDPOINTS:
+            return
+        log_denied("demo_scope")
+        raise ForbiddenError("This is turned off in the shared demo")
     if (
         not api_key
         and current_app.config.get("FLASK_ENV") != "production"
