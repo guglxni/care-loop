@@ -25,7 +25,7 @@ const sizes: Record<ButtonSize, string> = {
 /** Shared by buttons and by links that look like buttons. */
 export function buttonClass(variant: ButtonVariant = "default", size: ButtonSize = "md", className?: string) {
   return cn(
-    "inline-flex cursor-pointer items-center justify-center gap-2 rounded-full font-semibold no-underline transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sage focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60",
+    "inline-flex cursor-pointer items-center justify-center gap-2 rounded-full font-semibold no-underline transition-[color,background-color,border-color,scale] duration-150 motion-safe:active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sage focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60",
     variants[variant],
     variant.startsWith("onDeep") ? "focus-visible:ring-on-deep" : "",
     sizes[size],

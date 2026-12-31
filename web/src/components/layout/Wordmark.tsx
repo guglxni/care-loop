@@ -12,7 +12,7 @@ export function Wordmark({ onDeep = false, className }: { onDeep?: boolean; clas
         className,
       )}
     >
-      <svg aria-hidden="true" viewBox="0 0 24 24" className="size-6">
+      <svg aria-hidden="true" viewBox="0 0 24 24" className="mark-turn size-6">
         <path
           d="M18.6 7.2a8.2 8.2 0 1 0 0 9.6"
           fill="none"

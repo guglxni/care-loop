@@ -82,7 +82,11 @@ export default function App() {
               <Route
                 key={page.path}
                 path={page.path}
-                element={<Suspense fallback={<PageLoading />}>{page.element}</Suspense>}
+                element={
+                  <Suspense fallback={<PageLoading />}>
+                    <div className="settle-in">{page.element}</div>
+                  </Suspense>
+                }
               />
             ))}
           </Route>
