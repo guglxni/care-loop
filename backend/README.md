@@ -33,6 +33,7 @@ Every route needs a key. Generate each value with `python3 -c "import secrets; p
 | `CARE_LOOP_API_KEY` | `Authorization: Bearer <key>` | Every route except the webhook |
 | `CARE_LOOP_AGENT_KEY` | `Authorization: Bearer <key>` | Only the voice agent's nine tool routes, listed in `app/security.py` |
 | `BOLNA_WEBHOOK_SECRET` | `X-Care-Loop-Secret: <secret>` | `POST /api/v1/bolna/webhook` |
+| `DEMO_PASSCODE` | A session cookie, after the passcode page | Only the fictional chart routes, listed in `app/demo_access.py`. For a [hosted demo](../docs/deploy.md) |
 
 While a value is blank, development accepts only direct requests from the same machine. A request through a tunnel or proxy gets 401. Production (`FLASK_ENV=production`) does not start without `CARE_LOOP_API_KEY` and `BOLNA_WEBHOOK_SECRET`, and it leaves the demo routes off unless `CARE_LOOP_ENABLE_DEMO=1`.
 

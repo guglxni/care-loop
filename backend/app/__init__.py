@@ -28,6 +28,10 @@ def create_app() -> Flask:
     register_ingest_blueprints(app)
     if settings["DEMO_ENABLED"]:
         _register_demo_ravi(app)
+    if settings["DEMO_PASSCODE"]:
+        from app.demo_access import bp as demo_access_bp
+
+        app.register_blueprint(demo_access_bp)
     app.teardown_appcontext(close_db)
     _register_commands(app)
     return app

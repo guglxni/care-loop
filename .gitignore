@@ -14,3 +14,4 @@ dist/
 graphify-out/
 presentation/.hyperframes/
 presentation/remotion/out/
+.vercel

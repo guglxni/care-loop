@@ -5,9 +5,14 @@ from contextlib import contextmanager
 
 from flask import g
 from sqlalchemy import DateTime, Engine, create_engine, event
+from sqlalchemy.engine import make_url
 from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
 from sqlalchemy.pool import NullPool, StaticPool
 from sqlalchemy.types import TypeDecorator
+
+# Supabase's transaction pooler, the one meant for serverless hosts.
+TRANSACTION_POOLER_PORT = 6543
+
 
 class Base(DeclarativeBase):
     pass
@@ -72,6 +77,12 @@ def init_engine(database_url: str) -> Engine:
         options["poolclass"] = StaticPool if memory else NullPool
     else:
         options["pool_pre_ping"] = True
+        if make_url(database_url).port == TRANSACTION_POOLER_PORT:
+            # The pooler hands each transaction to any server connection, so a prepared
+            # statement may not be there next time. Every warm copy of a hosted API also
+            # keeps its own pool, so each stays small.
+            options["connect_args"] = {"prepare_threshold": None}
+            options |= {"pool_size": 2, "max_overflow": 3, "pool_recycle": 60}
     engine = create_engine(database_url, **options)
     SessionLocal.configure(bind=engine)
     return engine
