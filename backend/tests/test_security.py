@@ -20,7 +20,7 @@ from app.models import CareEvent
 from app.security import AGENT_ENDPOINTS, WEBHOOK_ENDPOINT
 from app.services.call_guard import CallLimiter
 from app.services.seed_service import PATIENT_ID
-from tests.helpers import assert_error, count_rows, voice_calls
+from tests.helpers import assert_error, count_rows, placed_calls, ravi_agrees_to_calls, voice_calls
 
 API_KEY = "operator-key-for-tests-0123456789abcdef"
 AGENT_KEY = "agent-key-for-tests-0123456789abcdefghi"
@@ -164,14 +164,14 @@ def test_large_bodies_are_refused(client):
 
 
 def test_outbound_calls_are_limited(client, monkeypatch):
+    ravi_agrees_to_calls(client)
     monkeypatch.setattr(
         "app.services.outbound_call.start_outbound_call", lambda **_: f"exec-{time.monotonic_ns()}"
     )
-    client.get("/api/v1/demo/ravi")
     body = {"to": "+15555550123", "scenario": "weekly"}
     statuses = [client.post("/api/v1/demo/calls", json=body).status_code for _ in range(6)]
     assert statuses == [201] * 5 + [429]
-    assert len(voice_calls(client.application)) == 5
+    assert len(placed_calls(client.application)) == 5
 
 
 def test_limiter_caps_all_numbers_together():
@@ -194,11 +194,11 @@ def test_unlisted_countries_and_non_ascii_digits_are_not_dialed(client, number):
 
 
 def test_unexpected_call_error_text_is_not_returned(client, monkeypatch):
+    ravi_agrees_to_calls(client)
     def explode(**_kwargs):
         raise ValueError("internal detail")
 
     monkeypatch.setattr("app.services.outbound_call.start_outbound_call", explode)
-    client.get("/api/v1/demo/ravi")
     response = client.post("/api/v1/demo/calls", json={"to": "+15555550123", "scenario": "weekly"})
     assert_error(response, 502, "upstream_error")
     assert b"internal detail" not in response.data

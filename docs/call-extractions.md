@@ -32,6 +32,14 @@ Each disposition question in the three follow-up categories now says: if this to
 | Weekly check-in | `concern` | `fd515ba0-a702-4077-a199-92738b998105` | subjective text | Not_Discussed when no separate concern was raised |
 | Weekly check-in | `follow_up` | `7569d35e-ce1c-4d3f-b3b6-cfd70595a003` | objective | Yes, No, Not_Discussed |
 
+## What the chart does with the answers
+
+- `consented`: Yes from a completed call records consent. A later No withdraws it. Medication and weekly calls are not placed without recorded consent.
+- `follow_up`: Yes opens a follow-up task. The older name `follow_up_required` still works.
+- `concern`: saved as a care event. It is high priority when it names an emergency symptom, such as chest pain, and medium otherwise. The same check reads `missed_reason`, because a medication call skips `concern`.
+
+The emergency check is a fixed phrase list in `backend/app/calls/red_flags.py`. It can miss wording, and a clinician has not reviewed it. It does not contact anyone or replace emergency services.
+
 ## Onboarding transcript
 
 This table is the run from before the follow-up gate. It was not repeated after the gate.

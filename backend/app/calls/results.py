@@ -1,7 +1,8 @@
 """Map a completed Bolna execution onto adherence logs, care events, and the voice call.
 
 Nothing here places a call or creates a medication. Uncertain self-report is stored
-as unknown. A dose is marked missed only when the extraction says missed.
+as unknown. A dose is marked missed only when the extraction says missed. A concern
+that names an emergency symptom is saved as high priority.
 """
 
 import uuid
@@ -10,6 +11,8 @@ from datetime import datetime, timezone
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.calls.extraction import collect_fields, is_affirmative, is_blank, token
+from app.calls.red_flags import mentions_emergency
 from app.models import AdherenceLog, CareEvent, Medication, Patient, VoiceCall
 from app.timeutil import utcnow
 from app.validation import require_datetime
@@ -25,47 +28,6 @@ _STATUS_BY_TOKEN = {
     "unknown": "unknown",
 }
 _SENTINELS = frozenset({"not_discussed", "none", "n_a", "na", "null", "skipped"})
-_FIELD_NAMES = frozenset(
-    {
-        "medication_status",
-        "medication_adherence",
-        "medication_id",
-        "medication_name",
-        "medication",
-        "concern",
-        "patient_concern",
-        "follow_up_required",
-        "follow_up_note",
-        "follow_up_reason",
-        "missed_reason",
-        "reported_reason",
-        "reason",
-        "schedule_time",
-    }
-)
-_SUBJECTIVE_FIELDS = frozenset(
-    {
-        "concern",
-        "patient_concern",
-        "missed_reason",
-        "reported_reason",
-        "reason",
-        "follow_up_note",
-        "follow_up_reason",
-    }
-)
-_EXTRACTION_MARKERS = frozenset(
-    {
-        "subjective",
-        "objective",
-        "reasoning_subjective",
-        "reasoning_objective",
-        "confidence",
-        "confidence_label",
-        "status_reason",
-        "validation",
-    }
-)
 _CALL_TYPES = frozenset({"outbound", "inbound"})
 _ADHERENCE_STATUSES = frozenset({"taken", "missed", "unknown"})
 
@@ -99,10 +61,10 @@ def stage_call_result(
     if not isinstance(payload, dict) or not _is_completed(payload):
         return empty
     raw_extracted = payload.get("extracted_data")
-    if not isinstance(raw_extracted, dict) or _is_blank(raw_extracted):
+    if not isinstance(raw_extracted, dict) or is_blank(raw_extracted):
         return empty
 
-    flat = _collect_fields(raw_extracted)
+    flat = collect_fields(raw_extracted)
     resolved = patient if patient is not None else _patient_from_payload(session, payload)
     voice_call = _upsert_voice_call(session, payload, raw_extracted, resolved, voice_call)
     chart_patient = _chart_patient(session, resolved, voice_call)
@@ -171,8 +133,14 @@ def _stage_adherence(
 def _stage_events(session: Session, patient: Patient, flat: dict) -> list[CareEvent]:
     rows: list[CareEvent] = []
     concern = _concern_text(flat)
-    if concern is not None:
-        staged = _add_event(session, patient, CONCERN_EVENT, concern)
+    reports = [concern] if concern is not None else []
+    # A medication call skips the concern question, so an emergency may only appear
+    # in the reason a dose was missed.
+    reason = _reason(flat)
+    if reason is not None and mentions_emergency(reason) and not mentions_emergency(concern):
+        reports.append(reason)
+    for report in reports:
+        staged = _add_event(session, patient, CONCERN_EVENT, report)
         if staged is not None:
             rows.append(staged)
     if _follow_up_required(flat):
@@ -199,12 +167,10 @@ def _add_event(
         patient_id=patient.id,
         event_type=event_type,
         event_description=text,
-        priority="medium",
+        priority="high" if mentions_emergency(text) else "medium",
         status="open",
         resolved_at=None,
     )
-    if row.priority != "medium" or row.status != "open":
-        return None
     session.add(row)
     return row
 
@@ -280,7 +246,7 @@ def _explicit_medication_id(payload: dict, flat: dict) -> object | None:
         if isinstance(recipient, dict) and "medication_id" in recipient:
             candidates.append(recipient.get("medication_id"))
     for candidate in candidates:
-        if _is_blank(candidate):
+        if is_blank(candidate):
             continue
         return candidate
     return None
@@ -315,7 +281,7 @@ def _reported_status(flat: dict) -> str | None:
         return None
     if not isinstance(raw, str):
         return None
-    return _STATUS_BY_TOKEN.get(_token(raw))
+    return _STATUS_BY_TOKEN.get(token(raw))
 
 
 def _concern_text(flat: dict) -> str | None:
@@ -334,12 +300,8 @@ def _concern_text(flat: dict) -> str | None:
 
 
 def _follow_up_required(flat: dict) -> bool:
-    value = flat.get("follow_up_required")
-    if isinstance(value, bool):
-        return value
-    if isinstance(value, str):
-        return _token(value) in {"true", "yes"}
-    return False
+    """``follow_up`` is the live disposition. ``follow_up_required`` is the earlier name."""
+    return any(is_affirmative(flat.get(name)) for name in ("follow_up", "follow_up_required"))
 
 
 def _follow_up_description(flat: dict) -> str:
@@ -371,7 +333,7 @@ def _medication_name(flat: dict) -> str | None:
         if not isinstance(value, str):
             continue
         text = value.strip()
-        if not text or _is_sentinel(text) or _token(text) in _STATUS_BY_TOKEN:
+        if not text or _is_sentinel(text) or token(text) in _STATUS_BY_TOKEN:
             continue
         return text
     return None
@@ -482,71 +444,13 @@ def _patient_from_payload(session: Session, payload: dict) -> Patient | None:
     return None
 
 
-def _collect_fields(extracted: dict) -> dict:
-    found: dict = {}
-    _walk(extracted, found, 0)
-    return found
-
-
-def _walk(node: dict, found: dict, depth: int) -> None:
-    if depth > 6:
-        return
-    for key, value in node.items():
-        if not isinstance(key, str):
-            continue
-        name = key.strip().lower()
-        if name in _FIELD_NAMES:
-            if name not in found:
-                prefer = "subjective" if name in _SUBJECTIVE_FIELDS else "objective"
-                found[name] = _unwrap(value, prefer=prefer)
-            continue
-        if isinstance(value, dict) and not _is_extraction_result(value):
-            _walk(value, found, depth + 1)
-
-
-def _unwrap(value: object, *, prefer: str) -> object:
-    if not isinstance(value, dict) or not _is_extraction_result(value):
-        return value
-    status = value.get("status")
-    if isinstance(status, str) and _token(status) in {"skipped", "failed"}:
-        return None
-    order = ("subjective", "objective") if prefer == "subjective" else ("objective", "subjective")
-    for key in order:
-        item = value.get(key)
-        if _is_blank(item):
-            continue
-        return item
-    return None
-
-
-def _is_extraction_result(value: dict) -> bool:
-    return bool(_EXTRACTION_MARKERS & value.keys())
-
-
 def _is_completed(payload: dict) -> bool:
     status = payload.get("status")
     return isinstance(status, str) and status.strip().lower() == "completed"
 
 
-def _is_blank(value: object) -> bool:
-    if value is None:
-        return True
-    if isinstance(value, str):
-        return not value.strip()
-    if isinstance(value, dict):
-        return not value or all(_is_blank(item) for item in value.values())
-    if isinstance(value, list):
-        return not value or all(_is_blank(item) for item in value)
-    return False
-
-
 def _is_sentinel(value: str) -> bool:
-    return _token(value) in _SENTINELS
-
-
-def _token(value: str) -> str:
-    cleaned = value.strip().lower().replace("-", " ").replace("/", " ").replace("_", " ")
-    return "_".join(part for part in cleaned.split() if part)
+    return token(value) in _SENTINELS
 
 
 def _uuid(value: object) -> uuid.UUID | None:

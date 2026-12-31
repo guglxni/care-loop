@@ -12,6 +12,7 @@ from datetime import date, datetime, timedelta, timezone
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.calls.consent import consent_recorded
 from app.demo.ravi import SCHEDULED_UNCONFIRMED, classify_adherence
 from app.errors import ConflictError, NotFoundError
 from app.models import (
@@ -201,6 +202,7 @@ def _onboarding(
 
 
 def _medication(session: Session, patient_id: uuid.UUID, name: str) -> tuple[str, str, str]:
+    _require_consent(session, patient_id)
     doses = _unconfirmed_evening_doses(session, patient_id)
     if not doses:
         raise ConflictError(
@@ -218,6 +220,7 @@ def _medication(session: Session, patient_id: uuid.UUID, name: str) -> tuple[str
 
 
 def _weekly(session: Session, patient_id: uuid.UUID, name: str) -> tuple[str, str, str]:
+    _require_consent(session, patient_id)
     readings = list(
         session.scalars(
             select(HealthReading).where(
@@ -351,13 +354,20 @@ def _logs_at_clock(logs: list, medication_id: uuid.UUID, clock: str) -> list[dic
     return matched
 
 
+def _require_consent(session: Session, patient_id: uuid.UUID) -> None:
+    if not _consent_recorded(session, patient_id):
+        raise ConflictError(
+            f"{_NOT_PLACED} because consent to calls is not recorded. "
+            "Complete an onboarding call first.",
+            ["medication_adherence and weekly_checkin need recorded consent"],
+        )
+
+
 def _consent_recorded(session: Session, patient_id: uuid.UUID) -> bool:
     calls = session.scalars(select(VoiceCall).where(VoiceCall.patient_id == patient_id)).all()
-    for call in calls:
-        data = call.extracted_data or {}
-        if isinstance(data, dict) and data.get("consent_recorded") is True:
-            return True
-    return False
+    return consent_recorded(
+        (call.created_at, call.call_status, call.extracted_data) for call in calls
+    )
 
 
 def _condition_phrase(session: Session, patient_id: uuid.UUID) -> str:

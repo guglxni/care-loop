@@ -5,7 +5,7 @@ import pytest
 from app.demo.ravi import PATIENT_ID as RAVI_ID
 from app.services.bolna_outbound import AGENT_ID, FROM_NUMBER
 from app.services.seed_service import PATIENT_ID
-from tests.helpers import assert_error, voice_calls
+from tests.helpers import assert_error, placed_calls, ravi_agrees_to_calls, voice_calls
 
 REMIND = f"/api/v1/patients/{PATIENT_ID}/bolna/remind"
 USER_NUMBER = "+15555550123"
@@ -54,7 +54,7 @@ def test_remind_rejects_the_careloop_line(client, bolna_calls):
 
 
 def test_remind_queues_default_medication_check(client, bolna_calls, monkeypatch):
-    client.get("/api/v1/demo/ravi")
+    ravi_agrees_to_calls(client)
     monkeypatch.setenv("USER_PHONE_NUMBER", USER_NUMBER)
     response = client.post(f"/api/v1/patients/{RAVI_ID}/bolna/remind", json={})
     assert response.status_code == 201
@@ -74,7 +74,7 @@ def test_remind_queues_default_medication_check(client, bolna_calls, monkeypatch
     assert user_data["call_type"] == "medication_adherence"
     assert "Metformin" in user_data["relevant_context"]
     assert "unconfirmed" in user_data["relevant_context"]
-    stored = voice_calls(client.application)
+    stored = placed_calls(client.application)
     assert len(stored) == 1
     assert stored[0]["bolna_call_id"] == "exec-remind-1"
     assert stored[0]["patient_id"] == str(RAVI_ID)
@@ -85,7 +85,7 @@ def test_remind_queues_default_medication_check(client, bolna_calls, monkeypatch
 
 
 def test_remind_uses_explicit_purpose(client, bolna_calls):
-    client.get("/api/v1/demo/ravi")
+    ravi_agrees_to_calls(client)
     response = client.post(
         f"/api/v1/patients/{RAVI_ID}/bolna/remind",
         json={"to": USER_NUMBER, "purpose": "glucose_check"},
@@ -97,7 +97,7 @@ def test_remind_uses_explicit_purpose(client, bolna_calls):
 
 
 def test_remind_keeps_the_selected_patient_when_the_phone_is_linked(client, bolna_calls):
-    client.get("/api/v1/demo/ravi")
+    ravi_agrees_to_calls(client)
     response = client.post(
         f"/api/v1/patients/{RAVI_ID}/bolna/remind",
         json={"to": "+1 555 550 1954", "purpose": "medication_check"},
@@ -107,14 +107,14 @@ def test_remind_keeps_the_selected_patient_when_the_phone_is_linked(client, boln
     assert bolna_calls[0]["from_phone_number"] == FROM_NUMBER
     assert bolna_calls[0]["user_data"]["patient_id"] == str(RAVI_ID)
     assert bolna_calls[0]["user_data"]["patient_name"] == "Ravi Sharma"
-    stored = voice_calls(client.application)
+    stored = placed_calls(client.application)
     assert len(stored) == 1
     assert stored[0]["patient_id"] == str(RAVI_ID)
     assert stored[0]["call_status"] == "queued"
 
 
 def test_remind_user_data_follows_the_linked_mobile(client, bolna_calls):
-    assert client.get("/api/v1/demo/ravi").status_code == 200
+    ravi_agrees_to_calls(client)
     response = client.post(
         REMIND,
         json={"to": "+15555501954", "purpose": "medication_check"},
@@ -125,7 +125,7 @@ def test_remind_user_data_follows_the_linked_mobile(client, bolna_calls):
     assert bolna_calls[0]["user_data"]["patient_name"] == "Ravi Sharma"
     assert bolna_calls[0]["user_data"]["doctor_name"] == "Dr. Mehta"
     assert bolna_calls[0]["recipient_phone_number"] == "+15555501954"
-    stored = voice_calls(client.application)
+    stored = placed_calls(client.application)
     assert stored[0]["patient_id"] == str(RAVI_ID)
 
 
