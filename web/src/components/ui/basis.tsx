@@ -1,4 +1,5 @@
 import { CircleDashed, Clock3, Gauge, MessageCircle, type LucideIcon } from "lucide-react"
+import { useRef } from "react"
 import { cn } from "@/lib/utils"
 
 /** How a fact is known. The same four words are used on every surface and in the API. */
@@ -17,11 +18,17 @@ const BASIS: Record<Basis, { label: string; icon: LucideIcon; className: string 
 
 export function BasisTag({ basis, className }: { basis: Basis; className?: string }) {
   const { label, icon: Icon, className: tone } = BASIS[basis]
+  // Only a change is worth noticing. Labels that arrive with the page stay still.
+  const first = useRef(basis)
+  const changed = useRef(false)
+  if (first.current !== basis) changed.current = true
   return (
     <span
+      key={basis}
       className={cn(
         "inline-flex shrink-0 items-center gap-1.5 rounded-full py-1 pr-2.5 pl-2 text-xs font-semibold leading-none",
         tone,
+        changed.current && "tag-change",
         className,
       )}
     >

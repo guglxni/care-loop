@@ -246,7 +246,7 @@ export function AppShell() {
         onClick={(event) => {
           if (event.target === event.currentTarget) closeMenu()
         }}
-        className="mx-auto mt-auto mb-0 max-h-[85dvh] w-full max-w-xl overflow-y-auto rounded-t-2xl bg-card p-0 text-ink backdrop:bg-deep/50 lg:hidden"
+        className="sheet mx-auto mt-auto mb-0 max-h-[85dvh] w-full max-w-xl overflow-y-auto rounded-t-2xl bg-card p-0 text-ink backdrop:bg-deep/50 lg:hidden"
       >
         <div className="flex flex-col gap-5 px-3 pt-3 pb-6">
           <div className="flex items-center justify-between pl-3">

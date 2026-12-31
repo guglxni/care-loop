@@ -1,14 +1,18 @@
 import { ArrowRight } from "lucide-react"
-import type { ReactNode } from "react"
+import { useState, type ReactNode } from "react"
 import { Link } from "react-router-dom"
 import { FollowUps, UpdateFacts } from "@/components/family/UpdateFacts"
 import { PublicPage } from "@/components/layout/PublicPage"
-import { BasisTag, type Basis } from "@/components/ui/basis"
+import { BasisTag } from "@/components/ui/basis"
 import { buttonClass } from "@/components/ui/button"
 import { SAMPLE_UPDATE, type FamilyFact } from "@/lib/familyUpdate"
-import { CallRecord } from "@/pages/landing/CallRecord"
+import { BasisTrace } from "@/pages/landing/BasisTrace"
+import { CallRecord, RECORD_FOR, type RecordId } from "@/pages/landing/CallRecord"
+import { LoopSteps } from "@/pages/landing/LoopSteps"
+import { LoopRing } from "@/pages/landing/loop/LoopRing"
+import type { RingPart } from "@/pages/landing/loop/ring"
 
-const LABELS: { basis: Basis; means: string; next: string }[] = [
+const LABELS: { basis: RingPart; means: string; next: string }[] = [
   {
     basis: "measured",
     means: "A glucometer, sensor, home monitor, or clinic recorded the number.",
@@ -23,25 +27,6 @@ const LABELS: { basis: Basis; means: string; next: string }[] = [
     basis: "unconfirmed",
     means: "It was due, and nothing on the chart settles it.",
     next: "It stays open and gives the next call its reason.",
-  },
-]
-
-const LOOP = [
-  {
-    title: "The chart finds the gap",
-    text: "Medicine times, readings, and visits are already there, so a call starts with a reason.",
-  },
-  {
-    title: "The call asks about it",
-    text: "Your parent answers a normal phone call. Nothing to install and nothing to press.",
-  },
-  {
-    title: "The answer lands on the chart",
-    text: "Doses, readings, and concerns are saved as fields, labelled by how they are known.",
-  },
-  {
-    title: "The right person follows up",
-    text: "Family sees what needs a call. Urgent symptoms go to the care team’s list.",
   },
 ]
 
@@ -101,15 +86,25 @@ function Section({ id, title, lede, children }: { id: string; title: string; led
 }
 
 export function LandingPage() {
+  // The sample call and the ring show the same thing, so they share what is in focus.
+  const [focus, setFocus] = useState<RingPart | null>(null)
+  const [record, setRecord] = useState<RecordId | null>("evening")
+  const [voice, setVoice] = useState(0)
+
+  function focusPart(part: RingPart | null) {
+    setFocus(part)
+    if (part) setRecord(RECORD_FOR[part])
+  }
+
   return (
     <PublicPage>
       <section className="bg-deep text-on-deep">
-        <div className="mx-auto grid max-w-6xl gap-8 px-4 pt-12 pb-40 md:px-8 md:pt-20 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)] lg:items-end">
-          <h1 className="font-display text-4xl leading-[1.05] font-semibold tracking-tight sm:text-5xl md:text-6xl">
-            “She said she’s fine” is not a care record.
-          </h1>
+        <div className="mx-auto grid max-w-6xl gap-6 px-4 pt-10 pb-36 md:px-8 lg:grid-cols-2 lg:items-center lg:gap-10 lg:pt-6">
           <div className="flex flex-col items-start gap-6">
-            <p className="text-lg leading-8 text-on-deep-muted">
+            <h1 className="font-display text-4xl leading-[1.05] font-semibold tracking-tight sm:text-5xl md:text-6xl">
+              “She said she’s fine” is not a care record.
+            </h1>
+            <p className="max-w-xl text-lg leading-8 text-on-deep-muted">
               Care Loop calls ageing parents about their medicines and readings, then shows the family what was measured,
               what was only said, and what nobody has confirmed.
             </p>
@@ -123,10 +118,18 @@ export function LandingPage() {
               </Link>
             </div>
           </div>
+          <LoopRing focus={focus} voice={voice} onFocus={focusPart} />
         </div>
       </section>
       <div className="mx-auto -mt-28 max-w-6xl px-4 md:px-8">
-        <CallRecord />
+        <CallRecord
+          active={record}
+          onActive={(id, basis) => {
+            setRecord(id)
+            setFocus(basis)
+          }}
+          onSpeak={() => setVoice((count) => count + 1)}
+        />
       </div>
 
       <Section
@@ -138,10 +141,11 @@ export function LandingPage() {
           {LABELS.map((item) => (
             <div
               key={item.basis}
-              className="grid gap-2 border-b border-line py-6 md:grid-cols-[11rem_minmax(0,1fr)_minmax(0,1fr)] md:items-baseline md:gap-8"
+              className="grid gap-2 border-b border-line py-6 md:grid-cols-[11rem_minmax(0,1fr)_minmax(0,1fr)] md:items-center md:gap-8"
             >
-              <dt>
+              <dt className="flex flex-wrap items-center gap-x-5 gap-y-3">
                 <BasisTag basis={item.basis} className="text-sm" />
+                <BasisTrace part={item.basis} />
               </dt>
               <dd className="text-lg leading-8 font-medium">{item.means}</dd>
               <dd className="leading-7 text-muted">{item.next}</dd>
@@ -182,17 +186,7 @@ export function LandingPage() {
         title="Why it is a loop"
         lede="Each answer changes the chart, and the chart decides what the next call is about."
       >
-        <ol className="grid gap-x-8 gap-y-8 sm:grid-cols-2 lg:grid-cols-4">
-          {LOOP.map((step, index) => (
-            <li key={step.title} className="border-t-2 border-sage pt-4">
-              <h3 className="font-display text-lg leading-snug font-semibold">
-                <span className="text-sage">{index + 1}. </span>
-                {step.title}
-              </h3>
-              <p className="mt-2 leading-7 text-muted">{step.text}</p>
-            </li>
-          ))}
-        </ol>
+        <LoopSteps />
       </Section>
 
       <div className="bg-deep text-on-deep">
