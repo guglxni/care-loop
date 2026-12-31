@@ -10,7 +10,7 @@ One Azure Container App serves the website and the API. The demo has fictional p
 - **Passcode:** every chart, and the file for the proposal page. A session lasts 12 hours.
 - **Refused for visitors:** calls, phone number changes, and document uploads. The app does not start if a calling, phone, or Nightscout setting is present.
 - **Fresh charts:** the database is a file in the container. It is rebuilt when the container starts, so changes are lost when the app sleeps, restarts, or is updated.
-- **Sleep:** with no visitors for about five minutes, it stops. The next visit waits while it starts.
+- **Sleep:** with no visitors for about five minutes, it stops. The next visit took about 47 seconds when measured, so open the address a minute before showing it.
 - **Shared:** all visitors use the same charts, so one sees another's changes.
 
 ## What it uses
