@@ -8,11 +8,14 @@
 </p>
 
 <p align="center">
+  <a href="https://care-loop-demo.victorioushill-208e92ac.centralindia.azurecontainerapps.io">Live demo</a> ·
   <a href="DEMO.md">Demo walkthrough</a> ·
   <a href="architecture.md">Architecture</a> ·
   <a href="presentation/Care-Loop-deck.pdf">Slide deck (PDF)</a> ·
   <a href="docs/hackathon.md">Hackathon notes</a>
 </p>
+
+**[Live demo](https://care-loop-demo.victorioushill-208e92ac.centralindia.azurecontainerapps.io).** The landing page is open to everyone. The charts need a passcode, shared by invitation. The patients are fictional and calls are off. The first load can take about a minute while the demo wakes.
 
 Care Loop is a patient chart and a voice check-in for two conditions: type 2 diabetes and hypertension. The person sees glucose, blood pressure, medicines, visits, and reports. They mark a dose taken or not taken. A dose left not taken is missed on the dashboard, and that miss is the reason a check-in is queued.
 
