@@ -9,6 +9,7 @@ from flask import Blueprint, jsonify, request
 from app.db import get_db
 from app.errors import ValidationError
 from app.ingest.blood_pressure import NOT_CONNECTED, BluetoothUnavailable, ingest_blood_pressure
+from app.services.review_service import review_after_write
 from app.validation import read_json_object
 
 bp = Blueprint("bp_routes", __name__, url_prefix="/api/v1")
@@ -34,4 +35,5 @@ def post_ingest_blood_pressure(patient_id: str):
         body, status = ingest_blood_pressure(get_db(), patient_id, payload)
     except BluetoothUnavailable:
         return jsonify(NOT_CONNECTED), 501
+    review_after_write(get_db(), patient_id)
     return jsonify(body), status

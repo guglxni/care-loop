@@ -38,15 +38,16 @@ Development data is synthetic. Meera Iyer and Ravi Sharma are fixtures. This rep
 | --- | --- | --- |
 | Landing | `/` | What Care Loop does, with a sample call beside its record |
 | Today | `/today` | What needs a follow-up, today's medicines, latest readings, next visits |
+| Care team | `/care-team` | Open items with the evidence behind them, and the rules that are on |
 | Family update | `/family` | What a named contact may see, once the patient's permission is recorded |
 | Profile | `/profile` | Name, conditions, language, phones |
-| Glucose | `/glucose` | mg/dL, time, context, and source |
+| Glucose | `/glucose` | A 14-day summary, then mg/dL, time, context, and source |
 | Blood pressure | `/blood-pressure` | mmHg, time, source, optional pulse |
 | Medicines | `/medications` | Today's doses, the last 7 days, and the prescribed schedule |
 | Calendar | `/calendar` | Visits, labs, and dose times |
-| Reports | `/reports` | Synthetic prescription and lab file names |
+| Reports | `/reports` | Synthetic prescription and lab file names, and a FHIR R4 download |
 | Data sources | `/ingest` | Synthetic, manual, and device rows |
-| Check-ins | `/companion` | What the next call will ask about, and past calls |
+| Check-ins | `/companion` | What the next call will ask about, the call schedule, and past calls |
 | Call console | `/demo` | Scripted scenarios. The operator starts them. |
 | Proposal | `/for-curafamily` | An independent proposal. Care Loop is not affiliated with CuraFamily. |
 | Build notes | `/showcase` | Voice agent facts and event notes |
@@ -156,9 +157,7 @@ cp .env.example .env
 Set `DATABASE_URL` in `.env`. Do not commit that file. From the repository root:
 
 ```bash
-psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/0001_init.sql
-psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/0002_ingest.sql
-psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/0003_phone_links.sql
+for file in supabase/migrations/*.sql; do psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f "$file"; done
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/seed/0001_synthetic.sql
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/seed/0002_ravi.sql
 cd backend
@@ -180,6 +179,8 @@ The fixture patient on the API is Meera Iyer, `11111111-1111-4111-8111-111111111
 | --- | --- |
 | Patient app screens and the dose tracker | In this repo. The web fixture does not follow the computer's date. |
 | Flask chart writes, adherence, and the voice context packet | In this repo, covered by `backend/tests`. |
+| Care rules, call schedule, call evidence, glucose summary, FHIR export | In this repo, covered by `backend/tests`. The scheduler has not placed a real call, and the export has not been checked with a FHIR validator. |
+| Low-glucose and very-high-pressure rules | Drafts. They cannot be turned on until a clinician reviews them. |
 | Nightscout mock ingest | In this repo. A failed API shows a fixture preview, not a live sensor. |
 | Glucose forecast | Documented in `docs/glucose-forecast.md`. TimesFM is not a paired meter. |
 | Bolna agent, inbound number, and one answered check-in | Recorded in `docs/bolna-demo-link.md`. This README does not place a call. |
@@ -200,7 +201,8 @@ A fixture preview is not a device row.
 - No real patient chart belongs in this environment.
 - `.env` is gitignored. `backend/.env.example` has empty secrets and a local Postgres URL.
 - The API needs a key. Without one it accepts only direct requests from the same machine, so set the keys before opening a tunnel. See [Access](backend/README.md#access).
-- Outbound calls are limited by country and by the hour.
+- Outbound calls are limited by country and by the hour. Planned calls also need consent on the chart, run only from 9 am to 9 pm India time, and are off until `SCHEDULED_CALLS_ENABLED=1`.
+- Care-team items appear in the app only. Nobody is texted, emailed, or paged.
 - Bolna sends `BOLNA_WEBHOOK_SECRET` as `X-Care-Loop-Secret`. Production does not start without it.
 - The synthetic chart number and the Care Loop line are rejected as outbound destinations.
 - Urgent symptoms collected on a call are for a clinician. The agent does not tell the person what dose to take.

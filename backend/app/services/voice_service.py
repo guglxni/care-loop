@@ -12,7 +12,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.calls.results import stage_call_result
+from app.calls.results import stage_call_result, stage_spoken_emergency
 from app.models import Patient, VoiceCall, WebhookDelivery
 from app.phones import resolve_patient_id_by_phone
 from app.services.patient_service import get_patient
@@ -153,6 +153,7 @@ def accept_webhook(session: Session, payload: dict) -> WebhookResult:
         if isinstance(payload.get("extracted_data"), dict):
             row.extracted_data = extracted
     stage_call_result(session, payload, patient=patient, voice_call=row)
+    stage_spoken_emergency(session, payload, row)
     session.commit()
     return WebhookResult(
         status=200,

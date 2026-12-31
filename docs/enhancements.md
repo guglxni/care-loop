@@ -1,6 +1,26 @@
 # Care Loop: ranked enhancements
 
-Researched 31 December 2026. This is a proposal. Since it was written, 1.1 to 1.4 have been fixed in code; the rest has not been built.
+Researched 31 December 2026. This is a proposal. The table below says what has been built since.
+
+## What has been built
+
+Updated 31 December 2026. The sections below are the original proposal and describe the code before these changes.
+
+| Section | State |
+| --- | --- |
+| 1.1 to 1.4 Call-loop breaks | Built, with tests |
+| 1 Preferred language to the chart | Built, with tests |
+| 1 `consents` table | Not built. Consent still comes from the newest call answer. |
+| 1.5 Rule engine | Built. Runs after each reading, dose, and call. One item per problem, on the Care team page. |
+| 2.1 Hindi and Kannada speech | Not built. It needs changes to the live Bolna agent. |
+| 2.2 Red flags | Partly. The person's own words are checked, and low-glucose, diastolic, and very-high-pressure rules exist as drafts. A clinician must review the numbers and phrases. No transfer to a person and no alert outside the app. |
+| 2.3 Scheduling | Built: consent, calling hours, retries, and hand-off to the care team. Off by default. It names the family contact and does not contact them. It has not placed a real call. |
+| 2.4 Evidence | Built on the chart side. The agent must send the quotes and do the read-back. |
+| 2.5 Simulated calls | Partly. Scripted transcripts and CI are in the repo. No model-to-model or audio simulation. |
+| 3.1 Cuff photo or Bluetooth | Not built |
+| 3.2 Glucose metrics | Built |
+| 3.3 FHIR export | Export built, not checked with a FHIR validator. ABDM is not started. |
+| 3.4, 3.5 Structured medicines, personal timing | Not built |
 
 ## Summary
 
@@ -26,7 +46,7 @@ Recommended order:
 
 ## 1. Fix first: breaks in the current loop
 
-**Status:** 1.1 to 1.4 are fixed, with tests. The table describes the behaviour before the fix. 1.5 is still open, and so is writing the preferred language back.
+**Status:** fixed. The table describes the behaviour before the fix.
 
 | # | What happened | How I know |
 | --- | --- | --- |

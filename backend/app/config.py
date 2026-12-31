@@ -59,6 +59,7 @@ def load_settings() -> dict:
         "OUTBOUND_ALLOWED_PREFIXES": _prefixes(),
         "OUTBOUND_CALLS_PER_HOUR": _positive_int("OUTBOUND_CALLS_PER_HOUR", 20),
         "OUTBOUND_CALLS_PER_NUMBER_PER_HOUR": _positive_int("OUTBOUND_CALLS_PER_NUMBER_PER_HOUR", 5),
+        "SCHEDULED_CALLS_ENABLED": os.environ.get("SCHEDULED_CALLS_ENABLED", "").strip() == "1",
         "BOLNA_WEBHOOK_SECRET": secret,
         "FLASK_ENV": flask_env,
     }

@@ -62,7 +62,7 @@ def test_remind_queues_default_medication_check(client, bolna_calls, monkeypatch
     assert body["execution_id"] == "exec-remind-1"
     assert body["purpose"] == "medication_adherence"
     assert body["call_type"] == "medication_adherence"
-    assert body["preferred_language"] == "en"
+    assert body["preferred_language"] == "hi"
     assert body["call_status"] == "queued"
     assert body["patient_id"] == str(RAVI_ID)
     user_data = bolna_calls[0]["user_data"]
@@ -79,7 +79,7 @@ def test_remind_queues_default_medication_check(client, bolna_calls, monkeypatch
     assert stored[0]["bolna_call_id"] == "exec-remind-1"
     assert stored[0]["patient_id"] == str(RAVI_ID)
     assert stored[0]["call_type"] == "outbound"
-    assert stored[0]["language"] == "en"
+    assert stored[0]["language"] == "hi"
     assert stored[0]["call_status"] == "queued"
     assert stored[0]["extracted_data"]["call_type"] == "medication_adherence"
 

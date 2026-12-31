@@ -12,7 +12,6 @@ Free text (call summaries, care notes) stays with the care team.
 """
 
 from datetime import datetime, time, timedelta
-from zoneinfo import ZoneInfo
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -27,11 +26,11 @@ from app.models import (
     Patient,
     VoiceCall,
 )
+from app.schedules import CLINIC_TZ, dose_slots
 from app.services.patient_service import PERMISSION_KEY, get_patient
 from app.timeutil import json_number, to_iso, utcnow
 from app.validation import raise_if, reject_unknown_fields, require_datetime
 
-CLINIC_TZ = ZoneInfo("Asia/Kolkata")
 STALE_READING_DAYS = 7
 EARLIEST_YEAR = 2000
 MEASURED_SOURCES = frozenset({"cgm", "glucometer", "home_monitor", "clinic"})
@@ -65,7 +64,7 @@ def set_permission(session: Session, patient_id: str, payload: dict) -> dict:
 
 def build_update(session: Session, patient_id: str, as_of_text: str | None = None) -> dict:
     patient = get_patient(session, patient_id)
-    as_of = _as_of(as_of_text)
+    as_of = parse_as_of(as_of_text)
     update = _header(patient) | {
         "as_of": to_iso(as_of),
         "facts": [],
@@ -133,11 +132,8 @@ def _dose_facts(session: Session, patient: Patient, as_of: datetime) -> list[dic
     latest = {(log.medication_id, log.schedule_time.astimezone(CLINIC_TZ).strftime("%H:%M")): log for log in logs}
     facts = []
     for medication in medications:
-        if medication.end_date and medication.end_date < local_day:
-            continue
-        for clock in _times(medication.schedule):
-            due = datetime.combine(local_day, clock, tzinfo=CLINIC_TZ)
-            value, basis = _dose_state(latest.get((medication.id, clock.strftime("%H:%M"))), due > as_of)
+        for due in dose_slots(medication, local_day, local_day):
+            value, basis = _dose_state(latest.get((medication.id, due.strftime("%H:%M"))), due > as_of)
             facts.append(
                 _fact("dose", f"{medication.medication_name} {medication.prescribed_dosage}", value, basis, due)
             )
@@ -260,18 +256,8 @@ def _follow_up(kind: str, text: str, at: str | None) -> dict:
     return {"kind": kind, "text": text, "at": at}
 
 
-def _times(schedule: object) -> list[time]:
-    raw = schedule.get("times") if isinstance(schedule, dict) else None
-    times = []
-    for item in raw if isinstance(raw, list) else []:
-        try:
-            times.append(datetime.strptime(item, "%H:%M").time())
-        except (TypeError, ValueError):
-            continue
-    return times
-
-
-def _as_of(text: str | None) -> datetime:
+def parse_as_of(text: str | None) -> datetime:
+    """The moment to report on. The demo chart uses its own date."""
     if text is None:
         return utcnow()
     details: list[str] = []

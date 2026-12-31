@@ -872,17 +872,23 @@ def _delete_children(session) -> None:
 
     from app.models import (
         AdherenceLog,
+        CallPlan,
         CareEvent,
         CarePlan,
         Condition,
         Consultation,
         Document,
+        FactEvidence,
         HealthReading,
         Medication,
+        ScheduledCall,
         VoiceCall,
     )
 
     ordered = [
+        FactEvidence,
+        CallPlan,
+        ScheduledCall,
         AdherenceLog,
         VoiceCall,
         HealthReading,

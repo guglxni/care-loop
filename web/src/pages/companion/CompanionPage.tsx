@@ -1,4 +1,5 @@
 import { Link } from "react-router-dom"
+import { CallSchedule } from "@/components/calls/CallSchedule"
 import { EmptyState } from "@/components/layout/EmptyState"
 import { PageHeader } from "@/components/layout/PageHeader"
 import { SectionHeading } from "@/components/layout/SectionHeading"
@@ -63,6 +64,8 @@ export function CompanionPage() {
               </ul>
             </Card>
           </section>
+
+          <CallSchedule />
 
           <section aria-labelledby="past-heading" className="flex flex-col gap-3">
             <SectionHeading id="past-heading" title="Past calls" lede="Sample notes. No real call was placed." />

@@ -1,4 +1,5 @@
 import type { Basis } from "@/components/ui/basis"
+import { send } from "@/lib/api"
 import { MEERA_PATIENT_ID } from "@/lib/phoneLinks"
 
 export type FamilyFact = {
@@ -30,17 +31,6 @@ const BASE = `/api/v1/patients/${MEERA_PATIENT_ID}`
 const MEDICATION_IDS: Record<string, string> = {
   "med-metformin": "22222222-2222-4222-8222-222222222222",
   "med-telmisartan": "33333333-3333-4333-8333-333333333333",
-}
-
-async function send(path: string, init?: RequestInit): Promise<unknown> {
-  const response = await fetch(path, {
-    ...init,
-    cache: "no-store",
-    headers: { Accept: "application/json", ...(init?.body ? { "Content-Type": "application/json" } : {}) },
-    signal: AbortSignal.timeout(15000),
-  })
-  if (!response.ok) throw new Error(`The API returned HTTP ${response.status}.`)
-  return response.json()
 }
 
 function isUpdate(body: unknown): body is FamilyUpdate {

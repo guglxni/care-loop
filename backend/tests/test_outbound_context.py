@@ -82,7 +82,7 @@ def test_medication_context_includes_the_unconfirmed_dose(client, bolna_calls, c
     assert user_data["patient_id"] == str(RAVI_ID)
     assert user_data["patient_name"] == "Ravi Sharma"
     assert user_data["call_type"] == "medication_adherence"
-    assert user_data["preferred_language"] == "en"
+    assert user_data["preferred_language"] == "hi"
     assert_language_follows_the_speaker(user_data)
     assert user_data["clinic_name"] == "CityCare Clinic"
     assert user_data["doctor_name"] == "Dr. Mehta"

@@ -1,21 +1,21 @@
 # Database
 
-The chart schema is `supabase/migrations/0001_init.sql`. One fictional patient lives in `supabase/seed/0001_synthetic.sql`. That seed is a synthetic demo. It is not a real person and it is not medical advice.
+The chart schema starts in `supabase/migrations/0001_init.sql`. `0005_care_team.sql` adds evidence, call plans, and the shared call limit. One fictional patient lives in `supabase/seed/0001_synthetic.sql`. That seed is a synthetic demo. It is not a real person and it is not medical advice.
 
 The synthetic patient id is `11111111-1111-4111-8111-111111111111`.
 
 ## Apply
 
-From the repository root, point `DATABASE_URL` at Postgres and apply both files with `psql`:
+From the repository root, point `DATABASE_URL` at Postgres and apply the migrations in order, then the seed:
 
 ```bash
-psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/0001_init.sql
+for file in supabase/migrations/*.sql; do psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f "$file"; done
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/seed/0001_synthetic.sql
 ```
 
 `DATABASE_URL` is the database connection string. The database password and the Supabase service role key stay outside this repository. Do not commit them, paste them into a tracked file, or add them to git history.
 
-Both files can be applied again. The migration uses `IF NOT EXISTS`. The seed uses `INSERT ... ON CONFLICT DO NOTHING`.
+The files can be applied again. The migrations use `IF NOT EXISTS`. The seed uses `INSERT ... ON CONFLICT DO NOTHING`.
 
 ## Access
 

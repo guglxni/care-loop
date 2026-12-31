@@ -7,6 +7,7 @@ import { DoseTrackerProvider } from "@/state/dose-tracker"
 
 // Public pages load without the chart code. Each app page is its own chunk.
 const DashboardPage = lazy(() => import("@/pages/dashboard/DashboardPage").then((m) => ({ default: m.DashboardPage })))
+const CareTeamPage = lazy(() => import("@/pages/care-team/CareTeamPage").then((m) => ({ default: m.CareTeamPage })))
 const FamilyPage = lazy(() => import("@/pages/family/FamilyPage").then((m) => ({ default: m.FamilyPage })))
 const ProfilePage = lazy(() => import("@/pages/profile/ProfilePage").then((m) => ({ default: m.ProfilePage })))
 const GlucosePage = lazy(() => import("@/pages/glucose/GlucosePage").then((m) => ({ default: m.GlucosePage })))
@@ -25,6 +26,7 @@ const ShowcasePage = lazy(() => import("@/pages/showcase/ShowcasePage").then((m)
 
 const APP_PAGES = [
   { path: "/today", title: "Today", element: <DashboardPage /> },
+  { path: "/care-team", title: "Care team", element: <CareTeamPage /> },
   { path: "/family", title: "Family update", element: <FamilyPage /> },
   { path: "/profile", title: "Profile", element: <ProfilePage /> },
   { path: "/glucose", title: "Glucose", element: <GlucosePage /> },

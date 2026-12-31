@@ -7,7 +7,7 @@ when this function fails.
 """
 
 import uuid
-from datetime import date, datetime, timedelta, timezone
+from datetime import date, datetime, timedelta
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -24,6 +24,7 @@ from app.models import (
     Medication,
     VoiceCall,
 )
+from app.schedules import CLINIC_TZ
 from app.services.patient_service import get_patient
 
 CALL_TYPES = ("onboarding", "medication_adherence", "weekly_checkin")
@@ -32,7 +33,7 @@ LANGUAGE_POLICY = (
     "Switch if they switch. English, Hindi, and Kannada are supported."
 )
 SUPPORTED_LANGUAGES = "English, Hindi, Kannada"
-CLINIC_TZ = timezone(timedelta(hours=5, minutes=30))
+EVENING_HOUR = 17
 _NOT_PLACED = "Outbound call was not placed"
 _WEEKDAYS = (
     "monday",
@@ -180,7 +181,7 @@ def _onboarding(
     clinic: str,
     doctor: str,
 ) -> tuple[str, str, str]:
-    if _consent_recorded(session, patient_id):
+    if call_consent_recorded(session, patient_id):
         raise ConflictError(
             f"{_NOT_PLACED} because consent is already recorded.",
             ["onboarding requires consent that is not yet recorded"],
@@ -274,7 +275,7 @@ def _unconfirmed_evening_doses(session: Session, patient_id: uuid.UUID) -> list[
         if medication.end_date is not None and medication.end_date < today:
             continue
         for clock in _evening_clocks(medication.schedule):
-            status = classify_adherence(_logs_at_clock(logs, medication.id, clock))
+            status = classify_adherence(_logs_at_clock(logs, medication.id, clock, today))
             if status != SCHEDULED_UNCONFIRMED:
                 continue
             doses.append(
@@ -298,7 +299,7 @@ def _evening_clocks(schedule: object) -> list[str]:
         if parsed is None:
             continue
         hour, minute = parsed
-        if hour < 17:
+        if hour < EVENING_HOUR:
             continue
         clock = f"{hour:02d}:{minute:02d}"
         if clock not in clocks:
@@ -334,14 +335,15 @@ def _parse_clock(value: str) -> tuple[int, int] | None:
     return hour, minute
 
 
-def _logs_at_clock(logs: list, medication_id: uuid.UUID, clock: str) -> list[dict]:
+def _logs_at_clock(logs: list, medication_id: uuid.UUID, clock: str, day: date) -> list[dict]:
+    """Reports about this dose on this day. Yesterday's answer says nothing about today."""
     hour, minute = _parse_clock(clock) or (0, 0)
     matched = []
     for row in logs:
         if row.medication_id != medication_id:
             continue
         local = row.schedule_time.astimezone(CLINIC_TZ)
-        if local.hour != hour or local.minute != minute:
+        if local.date() != day or (local.hour, local.minute) != (hour, minute):
             continue
         matched.append(
             {
@@ -355,7 +357,7 @@ def _logs_at_clock(logs: list, medication_id: uuid.UUID, clock: str) -> list[dic
 
 
 def _require_consent(session: Session, patient_id: uuid.UUID) -> None:
-    if not _consent_recorded(session, patient_id):
+    if not call_consent_recorded(session, patient_id):
         raise ConflictError(
             f"{_NOT_PLACED} because consent to calls is not recorded. "
             "Complete an onboarding call first.",
@@ -363,7 +365,7 @@ def _require_consent(session: Session, patient_id: uuid.UUID) -> None:
         )
 
 
-def _consent_recorded(session: Session, patient_id: uuid.UUID) -> bool:
+def call_consent_recorded(session: Session, patient_id: uuid.UUID) -> bool:
     calls = session.scalars(select(VoiceCall).where(VoiceCall.patient_id == patient_id)).all()
     return consent_recorded(
         (call.created_at, call.call_status, call.extracted_data) for call in calls

@@ -1,54 +1,55 @@
 """Limits on who can be dialed and how often.
 
-An outbound call costs money and rings a real phone. Attempts are counted
-before the dial, so a failed call still counts. Counters live in this process:
-several workers each keep their own.
+An outbound call costs money and rings a real phone. Attempts are counted in the
+database before the dial, so a failed call still counts, and every process and
+restart shares the same count.
 """
 
 import re
-import threading
-import time
-from collections import deque
+from datetime import timedelta
 
-from flask import Flask, current_app
+from flask import current_app
+from sqlalchemy import delete, func, select
+from sqlalchemy.orm import Session
 
-from app.errors import RateLimitError
 from app.demo.ravi import STORED_CONTACT
+from app.errors import RateLimitError
+from app.models import CallAttempt
 from app.services.bolna_outbound import FROM_NUMBER
+from app.timeutil import utcnow
 
 SYNTHETIC_NUMBER = "+919840011223"
-WINDOW_SECONDS = 3600
+WINDOW = timedelta(hours=1)
 _E164 = re.compile(r"\+[1-9][0-9]{1,14}")
 
 
-class CallLimiter:
-    def __init__(self, total: int, per_number: int) -> None:
-        self._total = total
-        self._per_number = per_number
-        self._attempts: deque[tuple[float, str]] = deque()
-        self._lock = threading.Lock()
+def claim_call(session: Session, number: str) -> None:
+    """Count this attempt, or refuse it.
 
-    def claim(self, number: str) -> None:
-        now = time.monotonic()
-        with self._lock:
-            while self._attempts and now - self._attempts[0][0] >= WINDOW_SECONDS:
-                self._attempts.popleft()
-            if len(self._attempts) >= self._total:
-                raise RateLimitError("The hourly outbound call limit was reached")
-            if sum(1 for _at, used in self._attempts if used == number) >= self._per_number:
-                raise RateLimitError("This number has reached its hourly call limit")
-            self._attempts.append((now, number))
-
-
-def init_call_guard(app: Flask) -> None:
-    app.extensions["call_limiter"] = CallLimiter(
-        app.config["OUTBOUND_CALLS_PER_HOUR"],
-        app.config["OUTBOUND_CALLS_PER_NUMBER_PER_HOUR"],
+    The row is saved before counting. Two callers at the limit may both be refused,
+    but they can never both get through.
+    """
+    now = utcnow()
+    attempt = CallAttempt(phone_e164=number, attempted_at=now)
+    # Numbers are kept only for as long as the limit needs them.
+    session.execute(delete(CallAttempt).where(CallAttempt.attempted_at <= now - WINDOW))
+    session.add(attempt)
+    session.commit()
+    recent = select(func.count()).select_from(CallAttempt).where(
+        CallAttempt.attempted_at > now - WINDOW
     )
-
-
-def claim_call(number: str) -> None:
-    current_app.extensions["call_limiter"].claim(number)
+    refusal = None
+    if session.scalar(recent) > current_app.config["OUTBOUND_CALLS_PER_HOUR"]:
+        refusal = "The hourly outbound call limit was reached"
+    elif (
+        session.scalar(recent.where(CallAttempt.phone_e164 == number))
+        > current_app.config["OUTBOUND_CALLS_PER_NUMBER_PER_HOUR"]
+    ):
+        refusal = "This number has reached its hourly call limit"
+    if refusal:
+        session.delete(attempt)
+        session.commit()
+        raise RateLimitError(refusal)
 
 
 def check_destination(raw: object, details: list[str]) -> str | None:

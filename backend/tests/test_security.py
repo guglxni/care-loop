@@ -11,14 +11,15 @@ import pytest
 
 from app import create_app
 from app.config import load_settings, require_tls
+from app.db import session_scope
 from app.demo.ravi import PATIENT_ID as RAVI_ID
 from app.errors import RateLimitError
 from app.http_client import open_without_redirects
 from app.ingest.documents import extract_fields
 from app.ingest.nightscout import NightscoutUnavailable, prepare_entry, site_base
-from app.models import CareEvent
+from app.models import CallAttempt, CareEvent
 from app.security import AGENT_ENDPOINTS, WEBHOOK_ENDPOINT
-from app.services.call_guard import CallLimiter
+from app.services.call_guard import claim_call
 from app.services.seed_service import PATIENT_ID
 from tests.helpers import assert_error, count_rows, placed_calls, ravi_agrees_to_calls, voice_calls
 
@@ -174,12 +175,17 @@ def test_outbound_calls_are_limited(client, monkeypatch):
     assert len(placed_calls(client.application)) == 5
 
 
-def test_limiter_caps_all_numbers_together():
-    limiter = CallLimiter(total=2, per_number=5)
-    limiter.claim("+15555550001")
-    limiter.claim("+15555550002")
-    with pytest.raises(RateLimitError):
-        limiter.claim("+15555550003")
+def test_limit_covers_all_numbers_and_survives_a_restart(app, monkeypatch):
+    monkeypatch.setitem(app.config, "OUTBOUND_CALLS_PER_HOUR", 2)
+    for number, allowed in (("+15555550001", True), ("+15555550002", True), ("+15555550003", False)):
+        # A new session each time: the count is in the database, not in this process.
+        with app.app_context(), session_scope() as session:
+            if allowed:
+                claim_call(session, number)
+            else:
+                with pytest.raises(RateLimitError):
+                    claim_call(session, number)
+    assert count_rows(app, CallAttempt) == 2
 
 
 @pytest.mark.parametrize("number", ["+8821612345678", "+1٥٥٥٥٥٥٠١٢٣"])

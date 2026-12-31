@@ -6,6 +6,7 @@ import {
   Droplet,
   FileText,
   House,
+  ListChecks,
   Menu,
   Phone,
   Pill,
@@ -64,11 +65,12 @@ type NavItem = {
 
 const TODAY: NavItem = { to: "/today", label: "Today", icon: House }
 const FAMILY: NavItem = { to: "/family", label: "Family update", icon: UsersRound }
+const CARE_TEAM: NavItem = { to: "/care-team", label: "Care team", icon: ListChecks }
 const MEDICINES: NavItem = { to: "/medications", label: "Medicines", icon: Pill }
 const CHECK_INS: NavItem = { to: "/companion", label: "Check-ins", icon: Phone }
 
 const navGroups: { label: string; items: NavItem[] }[] = [
-  { label: "Overview", items: [TODAY, FAMILY] },
+  { label: "Overview", items: [TODAY, CARE_TEAM, FAMILY] },
   {
     label: "Calls",
     items: [CHECK_INS, { to: OPERATOR_PATH, label: "Call console", icon: ClipboardList }],
@@ -151,6 +153,8 @@ function Person({ person }: { person: ShellPerson | null }) {
 export function AppShell() {
   const { pathname } = useLocation()
   const onDemo = pathname === OPERATOR_PATH
+  // This page has its own patient picker, so the shell must not name someone else.
+  const choosesPatient = pathname === CARE_TEAM.to
   const demoPerson = useDemoShellPerson(onDemo)
   const person = onDemo ? demoPerson : { name: demoPatient.preferredName, detail: demoPatient.city }
   const mainRef = useRef<HTMLElement>(null)
@@ -181,14 +185,14 @@ export function AppShell() {
           </nav>
           <div className="border-t border-line px-5 py-4">
             <p className="sr-only">Open chart</p>
-            <Person person={person} />
+            {choosesPatient ? null : <Person person={person} />}
           </div>
         </aside>
 
         <div className="flex min-h-0 min-w-0 flex-1 flex-col">
           <header className="flex shrink-0 items-center justify-between gap-3 border-b border-line bg-card px-4 py-1.5 lg:hidden print-hidden">
             <Wordmark />
-            <Person person={person} />
+            {choosesPatient ? null : <Person person={person} />}
           </header>
           <main
             id="main"

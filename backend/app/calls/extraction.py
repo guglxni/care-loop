@@ -24,6 +24,10 @@ _FIELD_NAMES = frozenset(
         "reported_reason",
         "reason",
         "schedule_time",
+        "preferred_language",
+        "medications",
+        "medication_quote",
+        "concern_quote",
     }
 )
 _SUBJECTIVE_FIELDS = frozenset(
@@ -35,6 +39,8 @@ _SUBJECTIVE_FIELDS = frozenset(
         "reason",
         "follow_up_note",
         "follow_up_reason",
+        "medication_quote",
+        "concern_quote",
     }
 )
 _EXTRACTION_MARKERS = frozenset(

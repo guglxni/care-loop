@@ -1,4 +1,5 @@
 import { useMemo, useState, type FormEvent } from "react";
+import { GlucoseSummary } from "@/components/glucose/GlucoseSummary";
 import { BasisTag } from "@/components/ui/basis";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -122,6 +123,8 @@ export function GlucosePage() {
         title="Glucose"
         lede="Every reading keeps its time and source. Typed-in values count as reported, not measured."
       />
+
+      <GlucoseSummary />
 
       <div className="grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_19rem]">
         <section className="flex min-w-0 flex-col gap-4" aria-labelledby="glucose-readings-heading">

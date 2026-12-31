@@ -98,6 +98,7 @@ def _rule_matches(record: PatientRecord, as_of: datetime, catalog: dict) -> list
                     "value": primary.value,
                     "unit": primary.unit,
                     "measurement_context": primary.measurement_context,
+                    "source": primary.source,
                     "systolic": None if systolic is None else systolic.value,
                     "diastolic": None if diastolic is None else diastolic.value,
                     "rule_id": rule_id,

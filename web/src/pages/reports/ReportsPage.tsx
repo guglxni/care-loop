@@ -4,6 +4,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input, Label, Select } from "@/components/ui/field";
+import { ExportChart } from "@/components/reports/ExportChart";
 import { EmptyState } from "@/components/layout/EmptyState";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { documents } from "@/data/demo";
@@ -103,6 +104,8 @@ export function ReportsPage() {
             </ul>
           </Card>
         )}
+        <div className="flex flex-col gap-6">
+        <ExportChart />
         <Card>
           <CardHeader>
             <CardTitle>Add a document</CardTitle>
@@ -148,6 +151,7 @@ export function ReportsPage() {
             </form>
           </CardContent>
         </Card>
+        </div>
       </div>
     </div>
   );
