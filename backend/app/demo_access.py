@@ -76,7 +76,8 @@ def sign_in() -> Response:
         COOKIE,
         f"{expires}.{_signature(expires)}",
         max_age=SESSION_SECONDS,
-        path="/api/",
+        # The website sends some of its own files only to a signed-in visitor.
+        path="/",
         secure=True,
         httponly=True,
         samesite="Strict",
