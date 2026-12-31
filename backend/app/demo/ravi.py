@@ -9,16 +9,19 @@ reports it. An inferred log does not mark that dose missed.
 """
 
 import json
+import os
 import sqlite3
 import uuid
 from datetime import date, datetime, time, timedelta, timezone
 
 from sqlalchemy.exc import OperationalError
 
+from app.calls.consent import consent_recorded
 from app.timeutil import json_number, to_iso
 
 PATIENT_ID = uuid.UUID("a52a0000-0000-4000-8000-000000000052")
-PARTICIPANT_PHONE = "+919372501954"
+# Fictional. Set DEMO_PARTICIPANT_PHONE to link a real test phone without committing it.
+PARTICIPANT_PHONE = "+15555501954"
 PARTICIPANT_PHONE_LINK_ID = uuid.UUID("a52a0000-0000-4000-8000-0000000000f1")
 DIABETES_ID = uuid.UUID("a52a0000-0000-4000-8000-0000000000d1")
 HYPERTENSION_ID = uuid.UUID("a52a0000-0000-4000-8000-0000000000d2")
@@ -202,7 +205,7 @@ def ensure_seeded(session) -> bool:
 
 
 def claim_participant_phone(session) -> bool:
-    """Point +919372501954 at Ravi. Does not commit. No-op when Ravi is absent."""
+    """Point the participant number at Ravi. Does not commit. No-op when Ravi is absent."""
     from app.models import Patient
     from app.phones import claim_phone_link
 
@@ -211,7 +214,7 @@ def claim_participant_phone(session) -> bool:
     return claim_phone_link(
         session,
         PATIENT_ID,
-        PARTICIPANT_PHONE,
+        os.environ.get("DEMO_PARTICIPANT_PHONE", "").strip() or PARTICIPANT_PHONE,
         "mobile",
         link_id=PARTICIPANT_PHONE_LINK_ID,
     )
@@ -407,7 +410,14 @@ def snapshot_from_session(session) -> dict:
             }
             for row in logs
         ],
-        "voice_calls": [{"extracted_data": row.extracted_data or {}} for row in calls],
+        "voice_calls": [
+            {
+                "call_status": row.call_status,
+                "created_at": row.created_at,
+                "extracted_data": row.extracted_data or {},
+            }
+            for row in calls
+        ],
     }
 
 
@@ -683,7 +693,11 @@ def _snapshot_from_sqlite(connection: sqlite3.Connection) -> dict:
             for row in connection.execute("SELECT * FROM adherence_logs")
         ],
         "voice_calls": [
-            {"extracted_data": json.loads(row["extracted_data"])}
+            {
+                "call_status": row["call_status"],
+                "created_at": row["created_at"],
+                "extracted_data": json.loads(row["extracted_data"]),
+            }
             for row in connection.execute("SELECT * FROM voice_calls")
         ],
     }
@@ -858,17 +872,23 @@ def _delete_children(session) -> None:
 
     from app.models import (
         AdherenceLog,
+        CallPlan,
         CareEvent,
         CarePlan,
         Condition,
         Consultation,
         Document,
+        FactEvidence,
         HealthReading,
         Medication,
+        ScheduledCall,
         VoiceCall,
     )
 
     ordered = [
+        FactEvidence,
+        CallPlan,
+        ScheduledCall,
         AdherenceLog,
         VoiceCall,
         HealthReading,
@@ -913,11 +933,10 @@ def _logs_for_evening_dose(logs: list[dict]) -> list[dict]:
 
 
 def _consent_recorded(calls: list[dict]) -> bool:
-    for call in calls:
-        data = call.get("extracted_data") or {}
-        if data.get("consent_recorded") is True:
-            return True
-    return False
+    return consent_recorded(
+        (_instant(call["created_at"]), call["call_status"], call["extracted_data"])
+        for call in calls
+    )
 
 
 def _glucose_gaps(snapshot: dict) -> dict:

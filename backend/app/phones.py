@@ -16,7 +16,8 @@ from app.validation import raise_if, reject_unknown_fields
 
 CARELOOP_LINE = "+14235838428"
 PHONE_LINK_FIELDS = frozenset({"phone_e164", "label"})
-_E164 = re.compile(r"^\+[1-9]\d{1,14}$")
+# [0-9], not \d: \d also matches digits from other scripts.
+_E164 = re.compile(r"\+[1-9][0-9]{1,14}")
 _LABEL_MAX = 80
 
 
@@ -188,6 +189,9 @@ def claim_phone_link(
     if phone is None or phone == CARELOOP_LINE or not text:
         raise ValueError("phone link seed is not a linkable E.164 number")
     existing = _by_phone(session, phone)
+    if existing is None and link_id is not None:
+        # The seeded row may still hold an earlier number.
+        existing = session.get(PatientPhoneLink, link_id)
     if existing is None:
         session.add(
             PatientPhoneLink(
@@ -200,6 +204,9 @@ def claim_phone_link(
         session.flush()
         return True
     changed = False
+    if existing.phone_e164 != phone:
+        existing.phone_e164 = phone
+        changed = True
     if existing.patient_id != patient_id:
         existing.patient_id = patient_id
         changed = True

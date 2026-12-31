@@ -21,14 +21,11 @@ import {
   PATIENT_NAME,
   PHASE_LABEL,
   RAVI_ID,
-  RAVI_PATH,
   SCENARIOS,
-  careEventsPath,
   loadCareEvents,
   loadRaviProfile,
   participantPhoneError,
   phaseFromLaterStatus,
-  purposeForScenario,
   readScenarioStatus,
   scenarioCallResults,
   startScenarioCall,
@@ -107,8 +104,8 @@ function shown(value: string | null): string {
 
 function patientFromApi(loaded: Extract<LoadedPatient, { state: "ravi" }>): PatientCard {
   const policy = loaded.policy
-    ? `Loaded from GET ${RAVI_PATH}. ${loaded.policy}`
-    : `Loaded from GET ${RAVI_PATH}. The stored contact on this chart is not the outbound destination.`
+    ? loaded.policy
+    : "The number on the chart is never dialed from here."
   return {
     source: "CareLoop API",
     detail: policy,
@@ -123,7 +120,7 @@ function patientFromApi(loaded: Extract<LoadedPatient, { state: "ravi" }>): Pati
 }
 
 function patientWhileWaiting(loaded: LoadedPatient | null, checking: boolean): PatientCard {
-  if (checking || !loaded) return blankPatient(`Loading Ravi Sharma from GET ${RAVI_PATH}.`)
+  if (checking || !loaded) return blankPatient("Loading Ravi Sharma.")
   if (loaded.state === "ravi") return patientFromApi(loaded)
   if (loaded.state === "down") return blankPatient(API_DOWN_MESSAGE)
   return blankPatient(loaded.message)
@@ -134,7 +131,7 @@ function scenarioView(
   loaded: LoadedPatient | null,
   checking: boolean,
 ): { reason: string; lines: string[] } {
-  if (checking || !loaded) return { reason: `Loading this scenario from GET ${RAVI_PATH}.`, lines: [] }
+  if (checking || !loaded) return { reason: "Loading this scenario.", lines: [] }
   if (loaded.state === "down") return { reason: API_DOWN_MESSAGE, lines: [] }
   if (loaded.state !== "ravi") return { reason: loaded.message, lines: [] }
   const brief: ScenarioBrief | undefined = loaded.scenarios[scenario.id]
@@ -146,7 +143,7 @@ function scenarioView(
 
 function Field({ label, value }: { label: string; value: string }) {
   return (
-    <div className="grid gap-1 border-b border-line py-3 sm:grid-cols-[11rem_minmax(0,1fr)] sm:items-baseline sm:gap-6">
+    <div className="grid gap-1 border-b border-line py-3 sm:grid-cols-[7rem_minmax(0,1fr)] sm:items-baseline sm:gap-4">
       <dt className="text-sm text-muted">{label}</dt>
       <dd className="min-w-0 text-ink">{value}</dd>
     </div>
@@ -156,7 +153,7 @@ function Field({ label, value }: { label: string; value: string }) {
 function RecognizedPhoneField({ load }: { load: PhoneLinksLoad | null }) {
   const pending = load !== null && raviRecognizedLinkPending(load)
   return (
-    <div className="grid gap-1 border-b border-line py-3 sm:grid-cols-[11rem_minmax(0,1fr)] sm:items-baseline sm:gap-6">
+    <div className="grid gap-1 border-b border-line py-3 sm:grid-cols-[7rem_minmax(0,1fr)] sm:items-baseline sm:gap-4">
       <dt className="text-sm text-muted">Linked phone</dt>
       <dd className="min-w-0 text-ink">
         <p className="font-medium">{RAVI_RECOGNIZED_PHONE_DISPLAY}</p>
@@ -183,7 +180,7 @@ function RecognizedPhoneField({ load }: { load: PhoneLinksLoad | null }) {
 
 function ResultField({ label, value }: { label: string; value: string }) {
   return (
-    <div className="grid gap-1 border-b border-line py-3 sm:grid-cols-[18rem_minmax(0,1fr)] sm:items-baseline sm:gap-6">
+    <div className="grid gap-1 border-b border-line py-3 sm:grid-cols-[12rem_minmax(0,1fr)] sm:items-baseline sm:gap-4">
       <dt className="text-sm text-muted">{label}</dt>
       <dd className="min-w-0 text-ink">{value}</dd>
     </div>
@@ -207,7 +204,7 @@ function resultsNote(patient: LoadedPatient | null, events: CareEventsLoad): str
   if (patient.state === "missing" || patient.state === "error") return patient.message
   if (events.state === "error") return events.message
   if (events.state === "skipped") return events.message
-  return `Read from GET ${careEventsPath(patient.id)}. Voice call fields are included when GET ${RAVI_PATH} has them.`
+  return "What this call left on the chart."
 }
 
 export function DemoPage() {
@@ -396,46 +393,18 @@ export function DemoPage() {
   const registeredPhone = demoPhoneRecognition(phone)
 
   return (
-    <div className="flex w-full min-w-0 flex-col gap-12 text-ink">
+    <div className="flex w-full min-w-0 flex-col gap-8 text-ink">
       <PageHeader
-        title="Demo"
-        lede="For the clinic operator. Start a scripted scenario for Ravi Sharma. The patient does not use this page and does not start the call."
-        note="Demo data. Not medical advice."
+        title="Call console"
+        lede="For the clinic. Start a real test call to someone who has agreed to take it, then read what it left on the chart."
       />
 
-      <section className="flex flex-col gap-3" aria-labelledby="scripted-patient-heading">
-        <SectionHeading
-          id="scripted-patient-heading"
-          title="Scripted patient"
-          lede="The voice agent calls because the care record says a check-in is due."
-        />
-        <Card>
-          <CardHeader>
-            <CardTitle>{patient.name}</CardTitle>
-            <CardDescription>{patient.source}</CardDescription>
-          </CardHeader>
-          <CardContent className="flex flex-col gap-4">
-            <dl className="border-t border-line">
-              <Field label="Patient id" value={patient.id} />
-              <Field label="Age" value={patient.age} />
-              <Field label="Conditions" value={patient.conditions} />
-              <Field label="Clinic" value={patient.clinic} />
-              <Field label="Clinician" value={patient.clinician} />
-              <Field label="Language" value={patient.language} />
-              <RecognizedPhoneField load={recognizedLinks} />
-            </dl>
-            <p className="text-sm leading-6 text-muted">{patient.detail}</p>
-          </CardContent>
-        </Card>
-      </section>
-
-      <KnowledgeCard patientId={RAVI_ID} />
-
+      <div className="grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_24rem]">
       <section className="flex flex-col gap-4" aria-labelledby="scenarios-heading">
         <SectionHeading
           id="scenarios-heading"
           title="Scenarios"
-          lede="Start Call sends one request. It does not mark the scenario completed. Completed appears only when that request returns an execution id and a later status response says the call completed."
+          lede="A scenario is completed only when the phone provider says the call completed."
         />
         <div className="flex max-w-xl flex-col gap-2">
           <Label htmlFor={phoneId}>Participant phone</Label>
@@ -456,7 +425,7 @@ export function DemoPage() {
           />
           <p id={phoneErrorId} className={phoneError ? "text-sm leading-6 text-amber" : "text-sm leading-6 text-muted"} role={phoneError ? "alert" : undefined}>
             {phoneError ??
-              "The consenting person who will receive this test call. Leave this empty until you enter their number in E.164. The stored contact on this chart is not the outbound destination."}
+              "The person who agreed to take this test call, with country code, such as +91. The number on the chart is never dialed from here."}
           </p>
           {registeredPhone ? <p className="text-sm leading-6 text-ink">{registeredPhone}</p> : null}
         </div>
@@ -499,18 +468,15 @@ export function DemoPage() {
                         ))}
                       </ul>
                     ) : null}
-                    <p className="text-sm leading-6 text-muted">
-                      Purpose {purposeForScenario(scenario.id)}. Start Call does not mark this completed.
-                    </p>
                     <div className="flex flex-wrap gap-2">
                       <Button
                         type="button"
                         onClick={() => void onStart(scenario.id)}
                         disabled={state.pending !== null}
                         aria-busy={state.pending === "start"}
-                        aria-label={`Start Call for ${scenario.title}`}
+                        aria-label={`Start call for ${scenario.title}`}
                       >
-                        {state.pending === "start" ? "Sending request" : "Start Call"}
+                        {state.pending === "start" ? "Sending request" : "Start call"}
                       </Button>
                       {executionId ? (
                         <Button
@@ -525,15 +491,11 @@ export function DemoPage() {
                         </Button>
                       ) : null}
                     </div>
-                    <p className="text-sm leading-6 text-ink">
-                      {executionId ? (
-                        <>
-                          Execution id: <span className="font-medium break-all">{executionId}</span>
-                        </>
-                      ) : (
-                        <span className="text-muted">No execution id.</span>
-                      )}
-                    </p>
+                    {executionId ? (
+                      <p className="text-sm leading-6 text-ink">
+                        Execution id: <span className="font-medium break-all">{executionId}</span>
+                      </p>
+                    ) : null}
                     {state.startStatus ? (
                       <p className="text-sm leading-6 text-muted">Start response status: {state.startStatus}</p>
                     ) : null}
@@ -555,7 +517,7 @@ export function DemoPage() {
                       </pre>
                     ) : null}
                     <div className="flex flex-col gap-3 border-t border-line pt-4" aria-labelledby={resultsId}>
-                      <h3 id={resultsId} className="text-base font-medium leading-snug text-ink">
+                      <h3 id={resultsId} className="text-base font-semibold leading-snug text-ink">
                         Call results
                       </h3>
                       <p className="text-sm leading-6 text-muted">{resultsNote(loadedPatient, careEvents)}</p>
@@ -575,6 +537,36 @@ export function DemoPage() {
           })}
         </ul>
       </section>
+
+        <div className="flex min-w-0 flex-col gap-8">
+      <section className="flex flex-col gap-3" aria-labelledby="scripted-patient-heading">
+        <SectionHeading
+          id="scripted-patient-heading"
+          title="Patient"
+        />
+        <Card>
+          <CardHeader>
+            <CardTitle>{patient.name}</CardTitle>
+            <CardDescription>{patient.source}</CardDescription>
+          </CardHeader>
+          <CardContent className="flex flex-col gap-4">
+            <dl className="border-t border-line">
+              <Field label="Patient id" value={patient.id} />
+              <Field label="Age" value={patient.age} />
+              <Field label="Conditions" value={patient.conditions} />
+              <Field label="Clinic" value={patient.clinic} />
+              <Field label="Clinician" value={patient.clinician} />
+              <Field label="Language" value={patient.language} />
+              <RecognizedPhoneField load={recognizedLinks} />
+            </dl>
+            <p className="text-sm leading-6 text-muted">{patient.detail}</p>
+          </CardContent>
+        </Card>
+      </section>
+
+      <KnowledgeCard patientId={RAVI_ID} />
+        </div>
+      </div>
     </div>
   )
 }

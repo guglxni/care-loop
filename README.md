@@ -29,23 +29,37 @@ Development data is synthetic. Meera Iyer and Ravi Sharma are fixtures. This rep
 | Beat | What happens | What does not happen |
 | --- | --- | --- |
 | Record | Glucose, pressure, medicines, visits, and language sit on the chart. | A CGM label is not a paired sensor. |
-| Mark | The person presses **I've taken it** or **Not taken**. | The app does not change the prescribed dose. |
+| Mark | The person presses **Taken** or **Not taken**. | The app does not change the prescribed dose. |
 | Ask | Not taken stays off the taken count and queues a check-in. | The call does not diagnose or prescribe. |
 
 ## What you can open
 
 | Surface | Route | What it holds |
 | --- | --- | --- |
-| Today | `/` | Latest glucose, blood pressure, adherence, next visit |
+| Landing | `/` | What Care Loop does, with a sample call beside its record |
+| Today | `/today` | What needs a follow-up, today's medicines, latest readings, next visits |
+| Care team | `/care-team` | Open items with the evidence behind them, and the rules that are on |
+| Family update | `/family` | What a named contact may see, once the patient's permission is recorded |
 | Profile | `/profile` | Name, conditions, language, phones |
-| Glucose | `/glucose` | mg/dL, time, context, and source |
+| Glucose | `/glucose` | A 14-day summary, then mg/dL, time, context, and source |
 | Blood pressure | `/blood-pressure` | mmHg, time, source, optional pulse |
-| Medicines | `/medications` | Schedule, and taken or not taken |
+| Medicines | `/medications` | Today's doses, the last 7 days, and the prescribed schedule |
 | Calendar | `/calendar` | Visits, labs, and dose times |
-| Reports | `/reports` | Synthetic prescription and lab file names |
+| Reports | `/reports` | Synthetic prescription and lab file names, and a FHIR R4 download |
 | Data sources | `/ingest` | Synthetic, manual, and device rows |
-| Companion | `/companion` | Language and queued check-ins |
-| Clinic demo | `/demo` | Scripted scenarios. The operator starts them. |
+| Check-ins | `/companion` | What the next call will ask about, the call schedule, and past calls |
+| Call console | `/demo` | Scripted scenarios. The operator starts them. |
+| Proposal | `/for-curafamily` | An independent proposal. Care Loop is not affiliated with CuraFamily. |
+| Build notes | `/showcase` | Voice agent facts and event notes |
+
+Every fact on Today, Medicines, and the family update says how it is known:
+
+| Label | Meaning |
+| --- | --- |
+| Measured | A device, a clinic, or the phone system recorded it |
+| Reported | Someone said it, on a call or in the app. It is not proof. |
+| Unconfirmed | It was due and nothing on the chart settles it |
+| Scheduled | It has not happened yet |
 
 <p align="center">
   <img src="docs/images/slide-surfaces.png" alt="Table of Care Loop surfaces" width="92%" />
@@ -136,16 +150,14 @@ SQLite is for `pytest` only. The running API expects Postgres.
 cd backend
 python3 -m venv .venv
 source .venv/bin/activate
-pip install -r requirements.txt
+pip install -r requirements-dev.txt
 cp .env.example .env
 ```
 
 Set `DATABASE_URL` in `.env`. Do not commit that file. From the repository root:
 
 ```bash
-psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/0001_init.sql
-psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/0002_ingest.sql
-psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/0003_phone_links.sql
+for file in supabase/migrations/*.sql; do psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f "$file"; done
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/seed/0001_synthetic.sql
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/seed/0002_ravi.sql
 cd backend
@@ -167,6 +179,8 @@ The fixture patient on the API is Meera Iyer, `11111111-1111-4111-8111-111111111
 | --- | --- |
 | Patient app screens and the dose tracker | In this repo. The web fixture does not follow the computer's date. |
 | Flask chart writes, adherence, and the voice context packet | In this repo, covered by `backend/tests`. |
+| Care rules, call schedule, call evidence, glucose summary, FHIR export | In this repo, covered by `backend/tests`. The scheduler has not placed a real call, and the export has not been checked with a FHIR validator. |
+| Low-glucose and very-high-pressure rules | Drafts. They cannot be turned on until a clinician reviews them. |
 | Nightscout mock ingest | In this repo. A failed API shows a fixture preview, not a live sensor. |
 | Glucose forecast | Documented in `docs/glucose-forecast.md`. TimesFM is not a paired meter. |
 | Bolna agent, inbound number, and one answered check-in | Recorded in `docs/bolna-demo-link.md`. This README does not place a call. |
@@ -186,10 +200,18 @@ A fixture preview is not a device row.
 
 - No real patient chart belongs in this environment.
 - `.env` is gitignored. `backend/.env.example` has empty secrets and a local Postgres URL.
-- Production refuses Bolna webhooks until `BOLNA_WEBHOOK_SECRET` is set. Clients send it as `X-Care-Loop-Secret`.
+- The API needs a key. Without one it accepts only direct requests from the same machine, so set the keys before opening a tunnel. See [Access](backend/README.md#access).
+- Outbound calls are limited by country and by the hour. Planned calls also need consent on the chart, run only from 9 am to 9 pm India time, and are off until `SCHEDULED_CALLS_ENABLED=1`.
+- Care-team items appear in the app only. Nobody is texted, emailed, or paged.
+- Bolna sends `BOLNA_WEBHOOK_SECRET` as `X-Care-Loop-Secret`. Production does not start without it.
 - The synthetic chart number and the Care Loop line are rejected as outbound destinations.
 - Urgent symptoms collected on a call are for a clinician. The agent does not tell the person what dose to take.
 
 ## Design
 
 The app, the deck, and this README share one palette: warm paper `#f6f3ec`, ink `#241f1a`, sage `#1e6b44`, and a muted blue `#2a5f86`. Titles are serif. Numbers are tabular. A wider social card for the GitHub preview is at [`docs/images/social-preview.png`](docs/images/social-preview.png).
+
+## Contributors
+
+- [Aaryan Guglani](https://github.com/guglxni)
+- [Anushka Toshniwal](https://github.com/anushkatoshniwal)

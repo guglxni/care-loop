@@ -38,9 +38,9 @@ const TIME_ZONE = "Asia/Kolkata"
 const LOCALE = "en-IN"
 
 const ORIGINS: { origin: IngestOrigin; label: string; tone: BadgeTone; stroke: string; border: string }[] = [
-  { origin: "synthetic", label: "Synthetic", tone: "green", stroke: "var(--color-sage, #2f5d45)", border: "var(--color-sage)" },
-  { origin: "manual", label: "Manual", tone: "amber", stroke: "var(--color-amber, #7a4e0d)", border: "var(--color-amber)" },
-  { origin: "device", label: "Device", tone: "blue", stroke: "var(--color-calm, #3d5f78)", border: "var(--color-calm)" },
+  { origin: "synthetic", label: "Synthetic", tone: "green", stroke: "var(--color-sage)", border: "var(--color-sage)" },
+  { origin: "manual", label: "Manual", tone: "amber", stroke: "var(--color-amber)", border: "var(--color-amber)" },
+  { origin: "device", label: "Device", tone: "blue", stroke: "var(--color-calm)", border: "var(--color-calm)" },
 ]
 
 type GlucoseRow = {
@@ -290,25 +290,25 @@ function GlucoseChart({ points }: { points: readonly GlucosePoint[] }) {
       >
         <ResponsiveContainer width="100%" height="100%">
           <LineChart data={rows} margin={{ top: 12, right: 12, left: 8, bottom: 8 }}>
-            <CartesianGrid stroke="var(--color-line, #e3dcd2)" vertical={false} />
+            <CartesianGrid stroke="var(--color-line)" vertical={false} />
             <XAxis
               dataKey="measuredAt"
               type="number"
               scale="time"
               domain={[(min: number) => min - 3_600_000, (max: number) => max + 3_600_000]}
               tickFormatter={(value: number) => formatAxisTime(Number(value))}
-              tick={{ fill: "var(--color-muted, #5c564e)", fontSize: 11 }}
+              tick={{ fill: "var(--color-muted)", fontSize: 11 }}
               tickLine={false}
-              axisLine={{ stroke: "var(--color-line, #e3dcd2)" }}
+              axisLine={{ stroke: "var(--color-line)" }}
               minTickGap={28}
               height={58}
             >
-              <Label value="Time" position="insideBottom" offset={0} style={{ fill: "var(--color-muted, #5c564e)", fontSize: 12 }} />
+              <Label value="Time" position="insideBottom" offset={0} style={{ fill: "var(--color-muted)", fontSize: 12 }} />
             </XAxis>
             <YAxis
               allowDecimals={false}
               width={64}
-              tick={{ fill: "var(--color-muted, #5c564e)", fontSize: 12 }}
+              tick={{ fill: "var(--color-muted)", fontSize: 12 }}
               tickLine={false}
               axisLine={false}
             >
@@ -317,11 +317,11 @@ function GlucoseChart({ points }: { points: readonly GlucosePoint[] }) {
                 angle={-90}
                 position="insideLeft"
                 offset={8}
-                style={{ fill: "var(--color-muted, #5c564e)", fontSize: 12, textAnchor: "middle" }}
+                style={{ fill: "var(--color-muted)", fontSize: 12, textAnchor: "middle" }}
               />
             </YAxis>
-            <Tooltip content={<GlucoseTooltip />} isAnimationActive={false} cursor={{ stroke: "var(--color-line, #e3dcd2)" }} />
-            <Legend wrapperStyle={{ fontSize: 12, color: "var(--color-ink, #221f1b)", paddingTop: 4 }} />
+            <Tooltip content={<GlucoseTooltip />} isAnimationActive={false} cursor={{ stroke: "var(--color-line)" }} />
+            <Legend wrapperStyle={{ fontSize: 12, color: "var(--color-ink)", paddingTop: 4 }} />
             {ORIGINS.map((series) => (
               <Line
                 key={series.origin}
@@ -332,8 +332,8 @@ function GlucoseChart({ points }: { points: readonly GlucosePoint[] }) {
                 strokeWidth={2}
                 connectNulls={false}
                 isAnimationActive={false}
-                dot={{ r: 3, strokeWidth: 0 }}
-                activeDot={{ r: 4, strokeWidth: 0 }}
+                dot={{ r: 3, strokeWidth: 0, fill: series.stroke }}
+                activeDot={{ r: 4, strokeWidth: 0, fill: series.stroke }}
               />
             ))}
           </LineChart>
@@ -362,25 +362,25 @@ function PressureChart({ points }: { points: readonly BpPoint[] }) {
       <div className="h-72 w-full min-w-0" role="img" aria-label={`Line chart of systolic and diastolic blood pressure in ${unit} over time.`}>
         <ResponsiveContainer width="100%" height="100%">
           <LineChart data={rows} margin={{ top: 12, right: 12, left: 8, bottom: 8 }}>
-            <CartesianGrid stroke="var(--color-line, #e3dcd2)" vertical={false} />
+            <CartesianGrid stroke="var(--color-line)" vertical={false} />
             <XAxis
               dataKey="measuredAt"
               type="number"
               scale="time"
               domain={[(min: number) => min - 3_600_000, (max: number) => max + 3_600_000]}
               tickFormatter={(value: number) => formatAxisTime(Number(value))}
-              tick={{ fill: "var(--color-muted, #5c564e)", fontSize: 11 }}
+              tick={{ fill: "var(--color-muted)", fontSize: 11 }}
               tickLine={false}
-              axisLine={{ stroke: "var(--color-line, #e3dcd2)" }}
+              axisLine={{ stroke: "var(--color-line)" }}
               minTickGap={28}
               height={58}
             >
-              <Label value="Time" position="insideBottom" offset={0} style={{ fill: "var(--color-muted, #5c564e)", fontSize: 12 }} />
+              <Label value="Time" position="insideBottom" offset={0} style={{ fill: "var(--color-muted)", fontSize: 12 }} />
             </XAxis>
             <YAxis
               allowDecimals={false}
               width={64}
-              tick={{ fill: "var(--color-muted, #5c564e)", fontSize: 12 }}
+              tick={{ fill: "var(--color-muted)", fontSize: 12 }}
               tickLine={false}
               axisLine={false}
             >
@@ -389,30 +389,30 @@ function PressureChart({ points }: { points: readonly BpPoint[] }) {
                 angle={-90}
                 position="insideLeft"
                 offset={8}
-                style={{ fill: "var(--color-muted, #5c564e)", fontSize: 12, textAnchor: "middle" }}
+                style={{ fill: "var(--color-muted)", fontSize: 12, textAnchor: "middle" }}
               />
             </YAxis>
-            <Tooltip content={<PressureTooltip />} isAnimationActive={false} cursor={{ stroke: "var(--color-line, #e3dcd2)" }} />
-            <Legend wrapperStyle={{ fontSize: 12, color: "var(--color-ink, #221f1b)", paddingTop: 4 }} />
+            <Tooltip content={<PressureTooltip />} isAnimationActive={false} cursor={{ stroke: "var(--color-line)" }} />
+            <Legend wrapperStyle={{ fontSize: 12, color: "var(--color-ink)", paddingTop: 4 }} />
             <Line
               type="linear"
               dataKey="systolic"
               name="Systolic"
-              stroke="var(--color-sage, #2f5d45)"
+              stroke="var(--color-sage)"
               strokeWidth={2}
               isAnimationActive={false}
-              dot={{ r: 3, strokeWidth: 0 }}
-              activeDot={{ r: 4, strokeWidth: 0 }}
+              dot={{ r: 3, strokeWidth: 0, fill: "var(--color-sage)" }}
+              activeDot={{ r: 4, strokeWidth: 0, fill: "var(--color-sage)" }}
             />
             <Line
               type="linear"
               dataKey="diastolic"
               name="Diastolic"
-              stroke="var(--color-calm, #3d5f78)"
+              stroke="var(--color-calm)"
               strokeWidth={2}
               isAnimationActive={false}
-              dot={{ r: 3, strokeWidth: 0 }}
-              activeDot={{ r: 4, strokeWidth: 0 }}
+              dot={{ r: 3, strokeWidth: 0, fill: "var(--color-calm)" }}
+              activeDot={{ r: 4, strokeWidth: 0, fill: "var(--color-calm)" }}
             />
           </LineChart>
         </ResponsiveContainer>
@@ -477,12 +477,11 @@ export function IngestPage() {
   const missesFasting = rangeMissesFastingGlucose(glucose)
 
   return (
-    <div className="flex w-full min-w-0 flex-col gap-12 text-ink">
+    <div className="flex w-full min-w-0 flex-col gap-8 text-ink">
       <div className="flex flex-col gap-3">
         <PageHeader
           title="Data sources"
-          lede={`Glucose and blood pressure history for patient ${DEMO_PATIENT_ID}.`}
-          note="Synthetic demo data. Not medical advice."
+          lede={`Where each of Meera Iyer’s readings came from.`}
         />
         <p className="max-w-prose text-sm leading-6 text-muted">{CAPTION}</p>
       </div>
@@ -490,7 +489,7 @@ export function IngestPage() {
       <Card>
         <CardHeader>
           <CardTitle>Sync status</CardTitle>
-          <CardDescription>Status and sync time for this patient, when the status endpoint returns them.</CardDescription>
+          <CardDescription>The last time a device feed was read.</CardDescription>
         </CardHeader>
         <CardContent className="flex flex-col items-start gap-4">
           <div aria-live="polite">
@@ -503,15 +502,15 @@ export function IngestPage() {
             )}
           </div>
           <Button type="button" onClick={() => void onLoadMock()} disabled={loading || posting} aria-busy={posting}>
-            Load demo Nightscout fixture
+            Load sample sensor data
           </Button>
-          {posting ? <p role="status" className="text-sm text-muted">Loading demo Nightscout fixture.</p> : null}
+          {posting ? <p role="status" className="text-sm text-muted">Loading sample sensor data.</p> : null}
           {actionError ? (
             <p role="alert" className="text-sm text-amber">
               {actionError}
             </p>
           ) : null}
-          <p className="text-sm text-muted">Posts the demo Nightscout fixture for this patient, then reloads the rows.</p>
+          <p className="text-sm text-muted">Adds a sample Nightscout feed to this chart.</p>
         </CardContent>
       </Card>
 
@@ -538,7 +537,7 @@ export function IngestPage() {
                   return (
                     <li key={item.origin} className="flex flex-col items-start gap-3 rounded-xl bg-neutral-soft px-4 py-4">
                       <OriginBadge origin={item.origin} />
-                      <span className="font-serif text-2xl font-medium text-ink tabular-nums">{rowCountLabel(count)}</span>
+                      <span className="font-display text-2xl font-semibold text-ink tabular-nums">{rowCountLabel(count)}</span>
                     </li>
                   )
                 })}
@@ -579,14 +578,14 @@ export function IngestPage() {
                     <tbody>
                       {glucoseTable.map((point, index) => (
                         <tr key={`${point.measured_at}-${point.ingest_origin}-${index}`} className="border-b border-line last:border-b-0">
-                          <td className="py-4 pr-4">{formatWhen(point.measured_at)}</td>
-                          <td className="py-4 pr-4 font-medium tabular-nums">{point.value}</td>
-                          <td className="py-4 pr-4">{point.unit}</td>
-                          <td className="py-4 pr-4">{contextLabel(point.measurement_context)}</td>
-                          <td className="py-4 pr-4">
+                          <td className="py-3 pr-4">{formatWhen(point.measured_at)}</td>
+                          <td className="py-3 pr-4 font-medium tabular-nums">{point.value}</td>
+                          <td className="py-3 pr-4">{point.unit}</td>
+                          <td className="py-3 pr-4">{contextLabel(point.measurement_context)}</td>
+                          <td className="py-3 pr-4">
                             <OriginBadge origin={point.ingest_origin} />
                           </td>
-                          <td className="py-4">{point.source}</td>
+                          <td className="py-3">{point.source}</td>
                         </tr>
                       ))}
                     </tbody>
@@ -624,14 +623,14 @@ export function IngestPage() {
                     <tbody>
                       {pressureTable.map((point, index) => (
                         <tr key={`${point.measured_at}-${point.ingest_origin}-${index}`} className="border-b border-line last:border-b-0">
-                          <td className="py-4 pr-4">{formatWhen(point.measured_at)}</td>
-                          <td className="py-4 pr-4 font-medium tabular-nums">{point.systolic}</td>
-                          <td className="py-4 pr-4 font-medium tabular-nums">{point.diastolic}</td>
-                          <td className="py-4 pr-4">{point.unit}</td>
-                          <td className="py-4 pr-4">
+                          <td className="py-3 pr-4">{formatWhen(point.measured_at)}</td>
+                          <td className="py-3 pr-4 font-medium tabular-nums">{point.systolic}</td>
+                          <td className="py-3 pr-4 font-medium tabular-nums">{point.diastolic}</td>
+                          <td className="py-3 pr-4">{point.unit}</td>
+                          <td className="py-3 pr-4">
                             <OriginBadge origin={point.ingest_origin} />
                           </td>
-                          <td className="py-4">{point.source}</td>
+                          <td className="py-3">{point.source}</td>
                         </tr>
                       ))}
                     </tbody>

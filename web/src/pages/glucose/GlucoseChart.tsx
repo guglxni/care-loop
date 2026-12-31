@@ -12,15 +12,16 @@ import {
   type TooltipProps,
 } from "recharts";
 import { EmptyState } from "@/components/layout/EmptyState";
+import { formatWhen } from "@/lib/dates";
 import type { GlucoseContext, GlucoseSource } from "@/data/demo";
 
 const LOCALE = "en-IN";
 const TIME_ZONE = "Asia/Kolkata";
 
 const SERIES = [
-  { key: "glucometer", label: "Glucometer", stroke: "var(--color-sage, #2f5d45)" },
-  { key: "cgm", label: "CGM", stroke: "var(--color-calm, #3d5f78)" },
-  { key: "manual", label: "Manual", stroke: "var(--color-muted, #5c564e)" },
+  { key: "glucometer", label: "Glucometer", stroke: "var(--color-sage)" },
+  { key: "cgm", label: "CGM", stroke: "var(--color-calm)" },
+  { key: "manual", label: "Manual", stroke: "var(--color-muted)" },
 ] as const;
 
 type SeriesKey = (typeof SERIES)[number]["key"];
@@ -62,30 +63,6 @@ export function glucoseContextLabel(context: string): string {
 export function glucoseSourceLabel(source: string): string {
   if (source in SOURCE_LABEL) return SOURCE_LABEL[source as GlucoseSource];
   return source;
-}
-
-export function formatWhen(value: string | number): string {
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return String(value);
-  return new Intl.DateTimeFormat(LOCALE, {
-    timeZone: TIME_ZONE,
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-  }).format(date);
-}
-
-export function formatDay(value: string): string {
-  const date = new Date(value.length <= 10 ? `${value}T00:00:00+05:30` : value);
-  if (Number.isNaN(date.getTime())) return value;
-  return new Intl.DateTimeFormat(LOCALE, {
-    timeZone: TIME_ZONE,
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-  }).format(date);
 }
 
 function formatAxisTime(value: number): string {
@@ -163,7 +140,6 @@ export function GlucoseChart({
 
   return (
     <div className="flex min-w-0 flex-col gap-3">
-      <p className="text-sm text-muted">Demo data. Not medical advice.</p>
       {otherUnits && rows.length > 0 ? (
         <p className="text-sm text-muted">
           Some readings use another unit. This axis is mg/dL, so those rows stay in the table only.
@@ -181,16 +157,16 @@ export function GlucoseChart({
         >
           <ResponsiveContainer width="100%" height="100%">
             <LineChart data={rows} margin={{ top: 12, right: 12, left: 8, bottom: 8 }}>
-              <CartesianGrid stroke="var(--color-line, #e3dcd2)" vertical={false} />
+              <CartesianGrid stroke="var(--color-line)" vertical={false} />
               <XAxis
                 dataKey="measuredAt"
                 type="number"
                 scale="time"
                 domain={[(min: number) => min - 3_600_000, (max: number) => max + 3_600_000]}
                 tickFormatter={(value: number) => formatAxisTime(Number(value))}
-                tick={{ fill: "var(--color-muted, #5c564e)", fontSize: 11 }}
+                tick={{ fill: "var(--color-muted)", fontSize: 11 }}
                 tickLine={false}
-                axisLine={{ stroke: "var(--color-line, #e3dcd2)" }}
+                axisLine={{ stroke: "var(--color-line)" }}
                 minTickGap={28}
                 height={58}
               >
@@ -198,13 +174,13 @@ export function GlucoseChart({
                   value="Time"
                   position="insideBottom"
                   offset={0}
-                  style={{ fill: "var(--color-muted, #5c564e)", fontSize: 12 }}
+                  style={{ fill: "var(--color-muted)", fontSize: 12 }}
                 />
               </XAxis>
               <YAxis
                 allowDecimals={false}
                 width={64}
-                tick={{ fill: "var(--color-muted, #5c564e)", fontSize: 12 }}
+                tick={{ fill: "var(--color-muted)", fontSize: 12 }}
                 tickLine={false}
                 axisLine={false}
               >
@@ -213,15 +189,15 @@ export function GlucoseChart({
                   angle={-90}
                   position="insideLeft"
                   offset={8}
-                  style={{ fill: "var(--color-muted, #5c564e)", fontSize: 12, textAnchor: "middle" }}
+                  style={{ fill: "var(--color-muted)", fontSize: 12, textAnchor: "middle" }}
                 />
               </YAxis>
               <Tooltip
                 content={<GlucoseTooltip />}
                 isAnimationActive={false}
-                cursor={{ stroke: "var(--color-line, #e3dcd2)" }}
+                cursor={{ stroke: "var(--color-line)" }}
               />
-              <Legend wrapperStyle={{ fontSize: 12, color: "var(--color-ink, #221f1b)", paddingTop: 4 }} />
+              <Legend wrapperStyle={{ fontSize: 12, color: "var(--color-ink)", paddingTop: 4 }} />
               {activeSeries.map((series) => (
                 <Line
                   key={series.key}
@@ -232,8 +208,8 @@ export function GlucoseChart({
                   strokeWidth={2}
                   connectNulls
                   isAnimationActive={false}
-                  dot={{ r: 3, strokeWidth: 0 }}
-                  activeDot={{ r: 4, strokeWidth: 0 }}
+                  dot={{ r: 3, strokeWidth: 0, fill: series.stroke }}
+                  activeDot={{ r: 4, strokeWidth: 0, fill: series.stroke }}
                 />
               ))}
             </LineChart>

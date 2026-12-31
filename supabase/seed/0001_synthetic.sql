@@ -313,10 +313,10 @@ VALUES
     'd1111111-1111-4111-8111-111111111102',
     '11111111-1111-4111-8111-111111111111',
     '22222222-2222-4222-8222-222222222222',
-    '2026-11-13 14:30:00+00',
+    '2026-11-14 14:30:00+00',
     'missed',
-    'Evening dose was not logged',
-    '2026-11-13 15:00:00+00',
+    'Evening dose was not taken',
+    '2026-11-14 15:00:00+00',
     'app'
   ),
   (
@@ -334,9 +334,19 @@ VALUES
     '11111111-1111-4111-8111-111111111111',
     '33333333-3333-4333-8333-333333333333',
     '2026-11-15 02:30:00+00',
-    'missed',
-    'Morning dose was not logged',
-    '2026-11-15 03:05:00+00',
+    'taken',
+    NULL,
+    '2026-11-15 02:41:00+00',
+    'app'
+  ),
+  (
+    'd1111111-1111-4111-8111-111111111105',
+    '11111111-1111-4111-8111-111111111111',
+    '22222222-2222-4222-8222-222222222222',
+    '2026-11-15 02:30:00+00',
+    'taken',
+    NULL,
+    '2026-11-15 02:41:00+00',
     'app'
   )
 ON CONFLICT (id) DO NOTHING;
@@ -452,6 +462,6 @@ VALUES
   )
 ON CONFLICT (id) DO NOTHING;
 
--- Chart contact_number stays +919840011223. +919372501954 is not Meera's
+-- Chart contact_number stays +919840011223. +15555501954 is not Meera's
 -- phone link. supabase/seed/0002_ravi.sql attaches that number to Ravi Sharma.
 -- +14235838428 is the CareLoop line and is not inserted here.

@@ -1,7 +1,12 @@
 """Map a completed Bolna execution onto adherence logs, care events, and the voice call.
 
 Nothing here places a call or creates a medication. Uncertain self-report is stored
-as unknown. A dose is marked missed only when the extraction says missed.
+as unknown. A dose is marked missed only when the extraction says missed. A concern
+that names an emergency symptom is saved as high priority.
+
+Each saved fact keeps the words behind it. When the extraction offers a quote that is
+not in the transcript, the dose is stored as unknown, because the answer cannot be
+trusted.
 """
 
 import uuid
@@ -10,14 +15,22 @@ from datetime import datetime, timezone
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.models import AdherenceLog, CareEvent, Medication, Patient, VoiceCall
+from app.calls.extraction import collect_fields, is_affirmative, is_blank, token
+from app.calls.language import language_code
+from app.calls.red_flags import mentions_emergency
+from app.calls.transcript import NOT_FOUND, VERIFIED, check_quote, person_lines
+from app.models import AdherenceLog, CareEvent, FactEvidence, Medication, Patient, VoiceCall
+from app.schedules import last_slot_before
 from app.timeutil import utcnow
 from app.validation import require_datetime
 
 SOURCE = "call_self_report"
 CONCERN_EVENT = "patient_concern"
 FOLLOW_UP_EVENT = "follow_up_task"
+UNCLEAR_MEDICINE_EVENT = "medicine_unclear"
 FOLLOW_UP_DESCRIPTION = "Follow-up requested from the call."
+MAX_MEDICINES_PER_CALL = 20
+MAX_QUOTE = 500
 _STATUS_BY_TOKEN = {
     "missed": "missed",
     "taken": "taken",
@@ -25,47 +38,6 @@ _STATUS_BY_TOKEN = {
     "unknown": "unknown",
 }
 _SENTINELS = frozenset({"not_discussed", "none", "n_a", "na", "null", "skipped"})
-_FIELD_NAMES = frozenset(
-    {
-        "medication_status",
-        "medication_adherence",
-        "medication_id",
-        "medication_name",
-        "medication",
-        "concern",
-        "patient_concern",
-        "follow_up_required",
-        "follow_up_note",
-        "follow_up_reason",
-        "missed_reason",
-        "reported_reason",
-        "reason",
-        "schedule_time",
-    }
-)
-_SUBJECTIVE_FIELDS = frozenset(
-    {
-        "concern",
-        "patient_concern",
-        "missed_reason",
-        "reported_reason",
-        "reason",
-        "follow_up_note",
-        "follow_up_reason",
-    }
-)
-_EXTRACTION_MARKERS = frozenset(
-    {
-        "subjective",
-        "objective",
-        "reasoning_subjective",
-        "reasoning_objective",
-        "confidence",
-        "confidence_label",
-        "status_reason",
-        "validation",
-    }
-)
 _CALL_TYPES = frozenset({"outbound", "inbound"})
 _ADHERENCE_STATUSES = frozenset({"taken", "missed", "unknown"})
 
@@ -73,10 +45,12 @@ _ADHERENCE_STATUSES = frozenset({"taken", "missed", "unknown"})
 def save_call_result(session: Session, payload: dict) -> dict:
     """Validate and commit chart rows for one execution. The caller does not need a webhook."""
     staged = stage_call_result(session, payload)
+    voice_call = staged["voice_call"]
+    if voice_call is not None:
+        staged["care_events"].extend(stage_spoken_emergency(session, payload, voice_call))
     session.commit()
     for row in (*staged["adherence_logs"], *staged["care_events"]):
         session.refresh(row)
-    voice_call = staged["voice_call"]
     if voice_call is not None:
         session.refresh(voice_call)
     return {
@@ -99,26 +73,155 @@ def stage_call_result(
     if not isinstance(payload, dict) or not _is_completed(payload):
         return empty
     raw_extracted = payload.get("extracted_data")
-    if not isinstance(raw_extracted, dict) or _is_blank(raw_extracted):
+    if not isinstance(raw_extracted, dict) or is_blank(raw_extracted):
         return empty
 
-    flat = _collect_fields(raw_extracted)
+    flat = collect_fields(raw_extracted)
     resolved = patient if patient is not None else _patient_from_payload(session, payload)
     voice_call = _upsert_voice_call(session, payload, raw_extracted, resolved, voice_call)
     chart_patient = _chart_patient(session, resolved, voice_call)
     logs: list[AdherenceLog] = []
     events: list[CareEvent] = []
     if chart_patient is not None:
-        log = _stage_adherence(session, chart_patient, payload, flat)
-        if log is not None:
-            logs.append(log)
-        events.extend(_stage_events(session, chart_patient, flat))
+        language = language_code(flat.get("preferred_language"))
+        if language is not None:
+            chart_patient.preferred_language = language
+        call = _Call(payload.get("transcript"), voice_call)
+        for answer in _medicine_answers(flat):
+            log = _stage_adherence(session, chart_patient, payload, answer, call)
+            if log is not None:
+                logs.append(log)
+            elif _names_no_medicine(session, chart_patient, payload, answer):
+                staged = _add_event(
+                    session, chart_patient, UNCLEAR_MEDICINE_EVENT, _unclear_text(answer), call
+                )
+                events.extend([staged] if staged else [])
+        events.extend(_stage_events(session, chart_patient, flat, call))
     return {
         "ignored": False,
         "adherence_logs": logs,
         "care_events": events,
         "voice_call": voice_call,
     }
+
+
+def stage_spoken_emergency(
+    session: Session, payload: dict, voice_call: VoiceCall
+) -> list[CareEvent]:
+    """Read the person's own lines for emergency symptoms, whatever the model extracted.
+
+    One item per call. It stays open even if the person later plays the symptom down,
+    and it is raised for a call that ended early.
+    """
+    spoken = next(
+        (line for line in person_lines(payload.get("transcript")) if mentions_emergency(line)), None
+    )
+    if spoken is None:
+        return []
+    session.flush()
+    key = f"spoken-emergency:{voice_call.bolna_call_id}"
+    if session.scalar(
+        select(FactEvidence.id).where(
+            FactEvidence.patient_id == voice_call.patient_id,
+            FactEvidence.source_key == key,
+        )
+    ):
+        return []
+    row = CareEvent(
+        id=uuid.uuid4(),
+        patient_id=voice_call.patient_id,
+        event_type=CONCERN_EVENT,
+        event_description="Possible emergency symptom said on a call.",
+        priority="high",
+        status="open",
+    )
+    session.add(row)
+    session.flush()
+    session.add(
+        FactEvidence(
+            patient_id=voice_call.patient_id,
+            care_event_id=row.id,
+            voice_call_id=voice_call.id,
+            source_key=key,
+            quote=spoken[:MAX_QUOTE],
+            quote_check=VERIFIED,
+            details={},
+        )
+    )
+    return [row]
+
+
+class _Call:
+    """The transcript and stored call that this call's facts point back to."""
+
+    def __init__(self, transcript: object, voice_call: VoiceCall | None) -> None:
+        self.transcript = transcript
+        self.voice_call = voice_call
+
+    def evidence(self, patient: Patient, source_key: str, claimed: object, text: str | None):
+        """``claimed`` is a quote the extraction gave. ``text`` is its summary of the answer."""
+        quote = text
+        if isinstance(claimed, str) and claimed.strip() and not _is_sentinel(claimed):
+            quote = claimed.strip()[:MAX_QUOTE]
+        if quote is None:
+            return None
+        check = check_quote(quote, self.transcript)
+        return FactEvidence(
+            patient_id=patient.id,
+            voice_call_id=self.voice_call.id if self.voice_call is not None else None,
+            source_key=source_key,
+            quote=quote[:MAX_QUOTE] if check == VERIFIED else None,
+            quote_check=check,
+            details={"summary": text[:MAX_QUOTE]} if text else {},
+        )
+
+    def contradicts(self, claimed: object) -> bool:
+        """True when a quote was offered and the transcript does not contain it."""
+        return (
+            isinstance(claimed, str)
+            and bool(claimed.strip())
+            and not _is_sentinel(claimed)
+            and check_quote(claimed, self.transcript) == NOT_FOUND
+        )
+
+
+def _medicine_answers(flat: dict) -> list[dict]:
+    """One dict per medicine. A call without a ``medications`` list has a single answer."""
+    listed = flat.get("medications")
+    if not isinstance(listed, list):
+        return [flat]
+    answers = []
+    for item in listed[:MAX_MEDICINES_PER_CALL]:
+        if not isinstance(item, dict):
+            continue
+        answers.append(
+            {
+                "medication_id": item.get("medication_id"),
+                "medication_name": item.get("name", item.get("medication_name")),
+                "medication_status": item.get("status", item.get("medication_status")),
+                "missed_reason": item.get("reason", item.get("missed_reason")),
+                "medication_quote": item.get("quote", item.get("medication_quote")),
+                "schedule_time": item.get("schedule_time", flat.get("schedule_time")),
+            }
+        )
+    return answers or [flat]
+
+
+def _names_no_medicine(session: Session, patient: Patient, payload: dict, answer: dict) -> bool:
+    """A real answer that could be about any of several medicines."""
+    return (
+        _reported_status(answer) in _ADHERENCE_STATUSES
+        and _explicit_medication_id(payload, answer) is None
+        and _medication_name(answer) is None
+        and len(_active_medications(session, patient.id)) > 1
+    )
+
+
+def _unclear_text(answer: dict) -> str:
+    return (
+        f"The call recorded a medicine as {_reported_status(answer)}, "
+        "but not which medicine. Ask again before marking a dose."
+    )
 
 
 def _chart_patient(
@@ -140,6 +243,7 @@ def _stage_adherence(
     patient: Patient,
     payload: dict,
     flat: dict,
+    call: _Call,
 ) -> AdherenceLog | None:
     reported_status = _reported_status(flat)
     if reported_status not in _ADHERENCE_STATUSES:
@@ -147,13 +251,17 @@ def _stage_adherence(
     medication = _resolve_medication(session, patient, payload, flat)
     if medication is None or medication.patient_id != patient.id:
         return None
-    schedule_time = _schedule_time(payload, flat)
+    schedule_time = _schedule_time(payload, flat, medication)
     if schedule_time is None:
         return None
     reason = _reason(flat)
     if reason is not None and len(reason) > 500:
         return None
+    claimed = flat.get("medication_quote")
+    if call.contradicts(claimed):
+        reported_status = "unknown"
     row = AdherenceLog(
+        id=uuid.uuid4(),
         patient_id=patient.id,
         medication_id=medication.id,
         schedule_time=schedule_time,
@@ -165,18 +273,32 @@ def _stage_adherence(
     if row.reported_status not in _ADHERENCE_STATUSES or row.source != SOURCE:
         return None
     session.add(row)
+    session.flush()
+    evidence = call.evidence(patient, f"dose:{row.id}", claimed, reason)
+    if evidence is not None:
+        evidence.adherence_log_id = row.id
+        session.add(evidence)
     return row
 
 
-def _stage_events(session: Session, patient: Patient, flat: dict) -> list[CareEvent]:
+def _stage_events(
+    session: Session, patient: Patient, flat: dict, call: _Call
+) -> list[CareEvent]:
     rows: list[CareEvent] = []
     concern = _concern_text(flat)
-    if concern is not None:
-        staged = _add_event(session, patient, CONCERN_EVENT, concern)
+    reports = [concern] if concern is not None else []
+    # A medication call skips the concern question, so an emergency may only appear
+    # in the reason a dose was missed.
+    reason = _reason(flat)
+    if reason is not None and mentions_emergency(reason) and not mentions_emergency(concern):
+        reports.append(reason)
+    for report in reports:
+        claimed = flat.get("concern_quote") if report == concern else None
+        staged = _add_event(session, patient, CONCERN_EVENT, report, call, claimed)
         if staged is not None:
             rows.append(staged)
     if _follow_up_required(flat):
-        staged = _add_event(session, patient, FOLLOW_UP_EVENT, _follow_up_description(flat))
+        staged = _add_event(session, patient, FOLLOW_UP_EVENT, _follow_up_description(flat), call)
         if staged is not None:
             rows.append(staged)
     return rows
@@ -187,25 +309,31 @@ def _add_event(
     patient: Patient,
     event_type: str,
     description: str,
+    call: _Call,
+    claimed: object = None,
 ) -> CareEvent | None:
-    if event_type not in {CONCERN_EVENT, FOLLOW_UP_EVENT}:
-        return None
     if not isinstance(description, str):
         return None
     text = description.strip()
     if not text or len(text) > 4000 or _is_sentinel(text):
         return None
     row = CareEvent(
+        id=uuid.uuid4(),
         patient_id=patient.id,
         event_type=event_type,
         event_description=text,
-        priority="medium",
+        priority="high" if mentions_emergency(text) else "medium",
         status="open",
         resolved_at=None,
     )
-    if row.priority != "medium" or row.status != "open":
-        return None
     session.add(row)
+    session.flush()
+    # Only a concern repeats the person. The other texts are written by this module.
+    text = text if event_type == CONCERN_EVENT else None
+    evidence = call.evidence(patient, f"event:{row.id}", claimed, text)
+    if evidence is not None:
+        evidence.care_event_id = row.id
+        session.add(evidence)
     return row
 
 
@@ -280,7 +408,7 @@ def _explicit_medication_id(payload: dict, flat: dict) -> object | None:
         if isinstance(recipient, dict) and "medication_id" in recipient:
             candidates.append(recipient.get("medication_id"))
     for candidate in candidates:
-        if _is_blank(candidate):
+        if is_blank(candidate):
             continue
         return candidate
     return None
@@ -315,7 +443,7 @@ def _reported_status(flat: dict) -> str | None:
         return None
     if not isinstance(raw, str):
         return None
-    return _STATUS_BY_TOKEN.get(_token(raw))
+    return _STATUS_BY_TOKEN.get(token(raw))
 
 
 def _concern_text(flat: dict) -> str | None:
@@ -334,12 +462,8 @@ def _concern_text(flat: dict) -> str | None:
 
 
 def _follow_up_required(flat: dict) -> bool:
-    value = flat.get("follow_up_required")
-    if isinstance(value, bool):
-        return value
-    if isinstance(value, str):
-        return _token(value) in {"true", "yes"}
-    return False
+    """``follow_up`` is the live disposition. ``follow_up_required`` is the earlier name."""
+    return any(is_affirmative(flat.get(name)) for name in ("follow_up", "follow_up_required"))
 
 
 def _follow_up_description(flat: dict) -> str:
@@ -371,13 +495,14 @@ def _medication_name(flat: dict) -> str | None:
         if not isinstance(value, str):
             continue
         text = value.strip()
-        if not text or _is_sentinel(text) or _token(text) in _STATUS_BY_TOKEN:
+        if not text or _is_sentinel(text) or token(text) in _STATUS_BY_TOKEN:
             continue
         return text
     return None
 
 
-def _schedule_time(payload: dict, flat: dict) -> datetime | None:
+def _schedule_time(payload: dict, flat: dict, medication: Medication) -> datetime | None:
+    """The dose this answer is about. Without one, the latest dose due before the call."""
     if flat.get("schedule_time") is not None:
         return _parse_datetime(flat.get("schedule_time"))
     if payload.get("schedule_time") is not None:
@@ -387,8 +512,9 @@ def _schedule_time(payload: dict, flat: dict) -> datetime | None:
             continue
         parsed = _parse_datetime(payload.get(key))
         if parsed is not None:
-            return parsed
-    return utcnow()
+            return last_slot_before(medication, parsed) or parsed
+    now = utcnow()
+    return last_slot_before(medication, now) or now
 
 
 def _parse_datetime(value: object) -> datetime | None:
@@ -482,71 +608,13 @@ def _patient_from_payload(session: Session, payload: dict) -> Patient | None:
     return None
 
 
-def _collect_fields(extracted: dict) -> dict:
-    found: dict = {}
-    _walk(extracted, found, 0)
-    return found
-
-
-def _walk(node: dict, found: dict, depth: int) -> None:
-    if depth > 6:
-        return
-    for key, value in node.items():
-        if not isinstance(key, str):
-            continue
-        name = key.strip().lower()
-        if name in _FIELD_NAMES:
-            if name not in found:
-                prefer = "subjective" if name in _SUBJECTIVE_FIELDS else "objective"
-                found[name] = _unwrap(value, prefer=prefer)
-            continue
-        if isinstance(value, dict) and not _is_extraction_result(value):
-            _walk(value, found, depth + 1)
-
-
-def _unwrap(value: object, *, prefer: str) -> object:
-    if not isinstance(value, dict) or not _is_extraction_result(value):
-        return value
-    status = value.get("status")
-    if isinstance(status, str) and _token(status) in {"skipped", "failed"}:
-        return None
-    order = ("subjective", "objective") if prefer == "subjective" else ("objective", "subjective")
-    for key in order:
-        item = value.get(key)
-        if _is_blank(item):
-            continue
-        return item
-    return None
-
-
-def _is_extraction_result(value: dict) -> bool:
-    return bool(_EXTRACTION_MARKERS & value.keys())
-
-
 def _is_completed(payload: dict) -> bool:
     status = payload.get("status")
     return isinstance(status, str) and status.strip().lower() == "completed"
 
 
-def _is_blank(value: object) -> bool:
-    if value is None:
-        return True
-    if isinstance(value, str):
-        return not value.strip()
-    if isinstance(value, dict):
-        return not value or all(_is_blank(item) for item in value.values())
-    if isinstance(value, list):
-        return not value or all(_is_blank(item) for item in value)
-    return False
-
-
 def _is_sentinel(value: str) -> bool:
-    return _token(value) in _SENTINELS
-
-
-def _token(value: str) -> str:
-    cleaned = value.strip().lower().replace("-", " ").replace("/", " ").replace("_", " ")
-    return "_".join(part for part in cleaned.split() if part)
+    return token(value) in _SENTINELS
 
 
 def _uuid(value: object) -> uuid.UUID | None:

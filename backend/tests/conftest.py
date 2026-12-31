@@ -4,7 +4,21 @@ import os
 
 os.environ["DATABASE_URL"] = "sqlite+pysqlite:///:memory:"
 os.environ["FLASK_ENV"] = "development"
-os.environ["BOLNA_WEBHOOK_SECRET"] = ""
+# load_dotenv does not replace a variable that is already set, so a developer's
+# backend/.env cannot change these tests.
+for _name in (
+    "BOLNA_WEBHOOK_SECRET",
+    "BOLNA_API_KEY",
+    "CARE_LOOP_API_KEY",
+    "CARE_LOOP_AGENT_KEY",
+    "CARE_LOOP_ENABLE_DEMO",
+    "DEMO_PARTICIPANT_PHONE",
+    "OUTBOUND_ALLOWED_PREFIXES",
+    "SCHEDULED_CALLS_ENABLED",
+    "OUTBOUND_CALLS_PER_HOUR",
+    "OUTBOUND_CALLS_PER_NUMBER_PER_HOUR",
+):
+    os.environ[_name] = ""
 
 import pytest
 

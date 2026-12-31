@@ -38,6 +38,16 @@ class UnauthorizedError(ApiError):
         super().__init__("unauthorized", message, 401, details)
 
 
+class ForbiddenError(ApiError):
+    def __init__(self, message: str, details: list[str] | None = None) -> None:
+        super().__init__("forbidden", message, 403, details)
+
+
+class RateLimitError(ApiError):
+    def __init__(self, message: str, details: list[str] | None = None) -> None:
+        super().__init__("rate_limited", message, 429, details)
+
+
 class ConflictError(ApiError):
     def __init__(self, message: str, details: list[str] | None = None) -> None:
         super().__init__("conflict", message, 409, details)
@@ -61,6 +71,7 @@ def register_error_handlers(app: Flask) -> None:
             404: "not_found",
             405: "method_not_allowed",
             409: "conflict",
+            413: "payload_too_large",
         }.get(status, "http_error")
         message = err.description or err.name
         return jsonify(error_payload(code, message, [])), status

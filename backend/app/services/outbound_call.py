@@ -9,8 +9,9 @@ import uuid
 
 from sqlalchemy.orm import Session
 
-from app.errors import ApiError, ConflictError
-from app.services.bolna_outbound import AGENT_ID, FROM_NUMBER, start_outbound_call
+from app.errors import ApiError, ConflictError, RateLimitError
+from app.services.bolna_outbound import AGENT_ID, FROM_NUMBER, BolnaError, start_outbound_call
+from app.services.call_guard import claim_call
 from app.services.outbound_context import build_outbound_context
 from app.services.voice_service import record_call_outcome
 
@@ -46,6 +47,12 @@ def deliver_outbound_call(
         raise
 
     try:
+        claim_call(session, recipient)
+    except RateLimitError:
+        log_outbound(context["patient_id"], context["call_type"], "failure")
+        raise
+
+    try:
         execution_id = start_outbound_call(
             agent_id=AGENT_ID,
             recipient_phone_number=recipient,
@@ -58,7 +65,8 @@ def deliver_outbound_call(
             "upstream_error",
             "The outbound call was not placed",
             502,
-            [str(exc)],
+            # Any other exception text may describe internals.
+            [str(exc)] if isinstance(exc, BolnaError) else [],
         ) from exc
 
     log_outbound(context["patient_id"], context["call_type"], "success")
@@ -124,6 +132,6 @@ def _log_token(value: object) -> str:
     if not isinstance(value, str):
         return "invalid"
     token = value.strip()
-    if not token or len(token) > 40 or any(character.isspace() for character in token):
+    if not token or len(token) > 40 or not token.isprintable() or " " in token:
         return "invalid"
     return token

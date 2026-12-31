@@ -64,11 +64,11 @@ def test_resolve_matches_exact_e164_after_stripping_spaces(client, app):
     with app.app_context():
         session = SessionLocal()
         try:
-            assert resolve_patient_id_by_phone(session, "+91 93725 01954") == RAVI_ID
+            assert resolve_patient_id_by_phone(session, "+1 555 550 1954") == RAVI_ID
             assert resolve_patient_id_by_phone(session, PARTICIPANT_PHONE) == RAVI_ID
             assert resolve_patient_id_by_phone(session, "+1 423 583 8428") is None
             assert resolve_patient_id_by_phone(session, "+15555550999") is None
-            assert resolve_patient_id_by_phone(session, "919372501954") is None
+            assert resolve_patient_id_by_phone(session, "15555501954") is None
             assert resolve_patient_id_by_phone(session, "+919840011223") is None
         finally:
             session.close()
@@ -96,12 +96,12 @@ def test_phone_link_create_list_and_conflict(client, app):
     assert_error(conflict, 409, "conflict")
     owned = client.post(
         other_links,
-        json={"phone_e164": "+91 93725 01954", "label": "mobile"},
+        json={"phone_e164": "+1 555 550 1954", "label": "mobile"},
     )
     assert_error(owned, 409, "conflict")
     meera_conflict = client.post(
         LINKS,
-        json={"phone_e164": "+919372501954", "label": "mobile"},
+        json={"phone_e164": "+15555501954", "label": "mobile"},
     )
     assert_error(meera_conflict, 409, "conflict")
 
@@ -130,7 +130,7 @@ def test_delete_phone_link_removes_it_from_the_owner_only(client):
 
     replaced = client.post(
         RAVI_LINKS,
-        json={"phone_e164": "+91 93725 01954", "label": "mobile"},
+        json={"phone_e164": "+1 555 550 1954", "label": "mobile"},
     )
     assert replaced.status_code == 201
     assert replaced.get_json()["patient_id"] == str(RAVI_ID)
@@ -145,9 +145,9 @@ def test_delete_phone_link_removes_it_from_the_owner_only(client):
 
 
 def test_phone_link_rejects_non_e164_and_the_careloop_line(client, app):
-    missing_plus = client.post(LINKS, json={"phone_e164": "919372501954", "label": "mobile"})
+    missing_plus = client.post(LINKS, json={"phone_e164": "15555501954", "label": "mobile"})
     assert_error(missing_plus, 400, "validation_error")
-    dashed = client.post(LINKS, json={"phone_e164": "+91-9372501954", "label": "mobile"})
+    dashed = client.post(LINKS, json={"phone_e164": "+1-5555501954", "label": "mobile"})
     assert_error(dashed, 400, "validation_error")
     careloop = client.post(LINKS, json={"phone_e164": "+1 423 583 8428", "label": "line"})
     error = assert_error(careloop, 400, "validation_error")
@@ -173,7 +173,7 @@ def test_webhook_stores_a_voice_call_from_user_number_alone(client, app):
         WEBHOOK,
         json={
             "id": "phone-only-ravi",
-            "user_number": "+919372501954",
+            "user_number": "+15555501954",
             "status": "completed",
             "summary": "The caller matched the linked mobile.",
         },
@@ -203,7 +203,7 @@ def test_webhook_resolves_to_and_from_and_ignores_the_careloop_line(client, app)
             "telephony_data": {
                 "call_type": "inbound",
                 "to_number": "+14235838428",
-                "from_number": "+91 93725 01954",
+                "from_number": "+1 555 550 1954",
             },
         },
     )
@@ -218,7 +218,7 @@ def test_webhook_resolves_to_and_from_and_ignores_the_careloop_line(client, app)
         json={
             "id": "to-ravi",
             "status": "completed",
-            "telephony_data": {"to_number": "+919372501954", "call_type": "outbound"},
+            "telephony_data": {"to_number": "+15555501954", "call_type": "outbound"},
         },
     )
     assert outbound.status_code == 200
@@ -233,7 +233,7 @@ def test_webhook_linked_number_wins_over_another_patient_id(client, app):
         json={
             "id": "phone-overrides-chart-id",
             "patient_id": str(PATIENT_ID),
-            "user_number": "+919372501954",
+            "user_number": "+15555501954",
             "status": "completed",
             "summary": "The number selects the chart.",
         },

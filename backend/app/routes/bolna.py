@@ -1,12 +1,12 @@
 """Bolna context, reminder, call outcome, and webhook routes."""
 
-import hmac
-
 from flask import Blueprint, current_app, jsonify, request
 
 from app.db import get_db
 from app.errors import UnauthorizedError, ValidationError
+from app.security import is_direct_local_request, log_denied, secrets_match
 from app.services import context_service, reminder_service, voice_service
+from app.services.review_service import review_after_write
 from app.validation import read_json_object
 
 bp = Blueprint("bolna", __name__)
@@ -39,6 +39,8 @@ def call_outcomes(patient_id: str):
 def webhook():
     _authorize_webhook()
     result = voice_service.accept_webhook(get_db(), read_json_object())
+    if "patient_id" in result.body:
+        review_after_write(get_db(), result.body["patient_id"])
     return jsonify(result.body), result.status
 
 
@@ -62,7 +64,11 @@ def _authorize_webhook() -> None:
     if not secret:
         if current_app.config.get("FLASK_ENV") == "production":
             raise UnauthorizedError("BOLNA_WEBHOOK_SECRET must be set in production")
+        if not is_direct_local_request():
+            log_denied("webhook_secret_unset")
+            raise UnauthorizedError("BOLNA_WEBHOOK_SECRET must be set to accept remote webhooks")
         return
     provided = request.headers.get("X-Care-Loop-Secret", "")
-    if not hmac.compare_digest(provided.encode("utf-8"), secret.encode("utf-8")):
+    if not secrets_match(provided, secret):
+        log_denied("bad_webhook_secret")
         raise UnauthorizedError("Webhook secret does not match")

@@ -9,9 +9,10 @@ import json
 from dataclasses import dataclass
 
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.calls.results import stage_call_result
+from app.calls.results import stage_call_result, stage_spoken_emergency
 from app.models import Patient, VoiceCall, WebhookDelivery
 from app.phones import resolve_patient_id_by_phone
 from app.services.patient_service import get_patient
@@ -29,6 +30,18 @@ OUTCOME_FIELDS = frozenset(
     }
 )
 CALL_TYPES = ("outbound", "inbound")
+TERMINAL_STATUSES = frozenset(
+    {
+        "completed",
+        "no-answer",
+        "busy",
+        "failed",
+        "canceled",
+        "stopped",
+        "error",
+        "balance-low",
+    }
+)
 
 
 @dataclass(frozen=True)
@@ -80,14 +93,21 @@ def accept_webhook(session: Session, payload: dict) -> WebhookResult:
 
     bolna_call_id = _call_identifier(payload) or delivery_key
     patient = _resolve_patient(session, payload)
-    session.add(
-        WebhookDelivery(
-            bolna_call_id=bolna_call_id,
-            delivery_key=delivery_key,
-            payload=payload,
-            received_at=utcnow(),
-        )
-    )
+    try:
+        with session.begin_nested():
+            session.add(
+                WebhookDelivery(
+                    bolna_call_id=bolna_call_id,
+                    delivery_key=delivery_key,
+                    payload=payload,
+                    received_at=utcnow(),
+                )
+            )
+            session.flush()
+    except IntegrityError:
+        # The same delivery arrived twice at once and the other request stored it.
+        session.rollback()
+        return WebhookResult(status=200, body={"duplicate": True})
     if patient is None:
         session.commit()
         return WebhookResult(status=202, body={"ignored": True})
@@ -126,13 +146,14 @@ def accept_webhook(session: Session, payload: dict) -> WebhookResult:
             row.call_type = explicit_call_type
         if isinstance(payload.get("language"), str) and payload["language"].strip():
             row.language = language
-        if isinstance(status, str) and status.strip():
+        if isinstance(status, str) and status.strip() and not _is_stale(row.call_status, status):
             row.call_status = status.strip()
         if summary is not None:
             row.summary = summary
         if isinstance(payload.get("extracted_data"), dict):
             row.extracted_data = extracted
     stage_call_result(session, payload, patient=patient, voice_call=row)
+    stage_spoken_emergency(session, payload, row)
     session.commit()
     return WebhookResult(
         status=200,
@@ -141,13 +162,27 @@ def accept_webhook(session: Session, payload: dict) -> WebhookResult:
 
 
 def compute_delivery_key(payload: dict) -> str:
-    identifier = payload.get("id")
-    if isinstance(identifier, str) and identifier.strip():
-        return identifier.strip()
-    if isinstance(identifier, int) and not isinstance(identifier, bool):
-        return str(identifier)
+    """One key per call, status, and presence of an extraction.
+
+    Bolna posts the same call id for every status. Keying on the id alone kept
+    the first status and dropped the completed one, with its extraction.
+    """
+    identifier = _call_identifier(payload)
+    if identifier is not None:
+        status = payload.get("status")
+        stage = status.strip().lower() if isinstance(status, str) else ""
+        extracted = "extracted" if payload.get("extracted_data") else "bare"
+        return f"{identifier}:{stage}:{extracted}"
     encoded = json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
     return hashlib.sha256(encoded.encode("utf-8")).hexdigest()
+
+
+def _is_stale(current: str, incoming: str) -> bool:
+    """A late progress update must not reopen a call that already ended."""
+    return (
+        current.strip().lower() in TERMINAL_STATUSES
+        and incoming.strip().lower() not in TERMINAL_STATUSES
+    )
 
 
 def _call_identifier(payload: dict) -> str | None:

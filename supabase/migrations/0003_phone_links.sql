@@ -23,14 +23,19 @@ CREATE TABLE IF NOT EXISTS patient_phone_links (
 CREATE INDEX IF NOT EXISTS patient_phone_links_patient_id_idx
   ON patient_phone_links (patient_id);
 
--- +919372501954 belongs to Ravi Sharma when that chart exists.
+-- +15555501954 belongs to Ravi Sharma when that chart exists.
 -- Meera Iyer keeps chart contact +919840011223 and does not receive this row.
 -- +14235838428 stays rejected by the check above.
+-- The seeded row may hold an earlier number.
+DELETE FROM patient_phone_links
+WHERE id = 'a52a0000-0000-4000-8000-0000000000f1'
+  AND phone_e164 <> '+15555501954';
+
 INSERT INTO patient_phone_links (id, patient_id, phone_e164, label)
 SELECT
   'a52a0000-0000-4000-8000-0000000000f1'::uuid,
   'a52a0000-0000-4000-8000-000000000052'::uuid,
-  '+919372501954',
+  '+15555501954',
   'mobile'
 WHERE EXISTS (
   SELECT 1

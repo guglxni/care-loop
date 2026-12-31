@@ -40,3 +40,37 @@ def voice_calls(app) -> list[dict]:
             return [row.to_dict() for row in rows]
         finally:
             session.close()
+
+
+CONSENT_CALL_ID = "exec-onboarding-consent"
+
+
+def onboarding_payload(patient_id, consented: str, call_id: str = CONSENT_CALL_ID) -> dict:
+    """A finished onboarding call, with the dispositions in docs/call-extractions.md."""
+    return {
+        "id": call_id,
+        "status": "completed",
+        "patient_id": str(patient_id),
+        "extracted_data": {
+            "Onboarding": {
+                "consented": {"objective": consented, "subjective": None},
+                "preferred_language": {"objective": "Hindi", "subjective": None},
+            },
+            "Weekly check-in": {
+                "concern": {"status": "skipped", "status_reason": "parent_mismatch"},
+            },
+        },
+    }
+
+
+def ravi_agrees_to_calls(client) -> None:
+    from app.demo.ravi import PATIENT_ID
+
+    assert client.get("/api/v1/demo/ravi").status_code == 200
+    response = client.post("/api/v1/bolna/webhook", json=onboarding_payload(PATIENT_ID, "Yes"))
+    assert response.status_code == 200
+
+
+def placed_calls(app) -> list[dict]:
+    """Calls other than the onboarding call that recorded consent."""
+    return [row for row in voice_calls(app) if row["bolna_call_id"] != CONSENT_CALL_ID]

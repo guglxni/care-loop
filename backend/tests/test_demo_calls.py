@@ -1,11 +1,11 @@
 """Demo call routing. start_outbound_call is patched, so pytest does not dial."""
 
 from app.services.bolna_outbound import FROM_NUMBER
-from tests.helpers import assert_error, voice_calls
+from tests.helpers import assert_error, placed_calls, ravi_agrees_to_calls, voice_calls
 
 DEMO_CALLS = "/api/v1/demo/calls"
 RAVI_ID = "a52a0000-0000-4000-8000-000000000052"
-MEERA_MOBILE = "+919372501954"
+MEERA_MOBILE = "+15555501954"
 
 
 def _block_network(*_args, **_kwargs):
@@ -26,7 +26,7 @@ def test_demo_call_to_linked_mobile_keeps_the_named_patient(client, monkeypatch)
         json={
             "patient_name": "Ravi Sharma",
             "scenario": "onboarding",
-            "to": "+91 93725 01954",
+            "to": "+1 555 550 1954",
         },
     )
     assert response.status_code == 201
@@ -53,6 +53,7 @@ def test_demo_call_to_linked_mobile_keeps_the_named_patient(client, monkeypatch)
 
 
 def test_demo_call_without_a_phone_link_uses_ravi(client, monkeypatch):
+    ravi_agrees_to_calls(client)
     captured: list[dict] = []
 
     def fake_start_outbound_call(**kwargs):
@@ -70,7 +71,7 @@ def test_demo_call_without_a_phone_link_uses_ravi(client, monkeypatch):
     assert captured[0]["user_data"]["patient_id"] == RAVI_ID
     assert captured[0]["user_data"]["call_type"] == "weekly_checkin"
     assert "2026-11-11" in captured[0]["user_data"]["relevant_context"]
-    assert voice_calls(client.application)[0]["patient_id"] == RAVI_ID
+    assert placed_calls(client.application)[0]["patient_id"] == RAVI_ID
 
 
 def test_demo_call_rejects_chart_numbers_without_dialing(client, monkeypatch):

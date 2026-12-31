@@ -1,9 +1,20 @@
-"""Chart tables. Column names match supabase/migrations/0001_init.sql."""
+"""Chart tables. Column names match the SQL in supabase/migrations."""
 
 import uuid
 from datetime import date, datetime
 
-from sqlalchemy import JSON, Boolean, CheckConstraint, Date, ForeignKey, Numeric, Text, Uuid
+from sqlalchemy import (
+    JSON,
+    Boolean,
+    CheckConstraint,
+    Date,
+    ForeignKey,
+    Integer,
+    Numeric,
+    Text,
+    UniqueConstraint,
+    Uuid,
+)
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -327,6 +338,136 @@ class VoiceCall(Base):
             "extracted_data": self.extracted_data,
             "created_at": to_iso(self.created_at),
         }
+
+
+class FactEvidence(Base):
+    """What a care event or a reported dose rests on: a reading, a gap, or a quote.
+
+    ``source_key`` names the finding, so reviewing the same chart twice does not
+    open the same item twice, and a resolved finding does not come back.
+    """
+
+    __tablename__ = "fact_evidence"
+    __table_args__ = (
+        UniqueConstraint("patient_id", "source_key", name="uq_fact_evidence_source"),
+        CheckConstraint(
+            "quote_check IS NULL OR quote_check IN ('verified', 'not_found', 'no_transcript')",
+            name="ck_fact_evidence_quote_check",
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    patient_id: Mapped[uuid.UUID] = _uuid_fk("patients.id")
+    care_event_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid(as_uuid=True), ForeignKey("care_events.id"), nullable=True, index=True
+    )
+    adherence_log_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid(as_uuid=True), ForeignKey("adherence_logs.id"), nullable=True, index=True
+    )
+    voice_call_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid(as_uuid=True), ForeignKey("voice_calls.id"), nullable=True, index=True
+    )
+    source_key: Mapped[str] = mapped_column(Text, nullable=False)
+    group_key: Mapped[str | None] = mapped_column(Text, nullable=True)
+    rule_id: Mapped[str | None] = mapped_column(Text, nullable=True)
+    team: Mapped[str | None] = mapped_column(Text, nullable=True)
+    quote: Mapped[str | None] = mapped_column(Text, nullable=True)
+    quote_check: Mapped[str | None] = mapped_column(Text, nullable=True)
+    details: Mapped[dict] = mapped_column(JSONDocument, nullable=False, default=dict)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, nullable=False, default=utcnow)
+
+    def to_dict(self) -> dict:
+        return {
+            "id": str(self.id),
+            "voice_call_id": str(self.voice_call_id) if self.voice_call_id else None,
+            "rule_id": self.rule_id,
+            "team": self.team,
+            "quote": self.quote,
+            "quote_check": self.quote_check,
+            "details": self.details,
+            "created_at": to_iso(self.created_at),
+        }
+
+
+class CallPlan(Base):
+    """When a patient should be called, in clinic time. One plan per kind of call."""
+
+    __tablename__ = "call_plans"
+    __table_args__ = (
+        UniqueConstraint("patient_id", "call_type", name="uq_call_plans_patient_type"),
+        CheckConstraint(
+            "call_type IN ('medication_adherence', 'weekly_checkin')",
+            name="ck_call_plans_call_type",
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    patient_id: Mapped[uuid.UUID] = _uuid_fk("patients.id")
+    call_type: Mapped[str] = mapped_column(Text, nullable=False)
+    local_time: Mapped[str] = mapped_column(Text, nullable=False)
+    weekdays: Mapped[list] = mapped_column(JSONDocument, nullable=False, default=list)
+    active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    updated_at: Mapped[datetime] = mapped_column(
+        UTCDateTime, nullable=False, default=utcnow, onupdate=utcnow
+    )
+
+    def to_dict(self) -> dict:
+        return {
+            "call_type": self.call_type,
+            "local_time": self.local_time,
+            "weekdays": self.weekdays,
+            "active": self.active,
+            "updated_at": to_iso(self.updated_at),
+        }
+
+
+class ScheduledCall(Base):
+    """One planned call and its attempts. ``slot_key`` keeps it to one per plan per day."""
+
+    __tablename__ = "scheduled_calls"
+    __table_args__ = (
+        UniqueConstraint("slot_key", name="uq_scheduled_calls_slot"),
+        CheckConstraint(
+            "status IN ('pending', 'dialing', 'placed', 'answered', 'not_reached', 'skipped')",
+            name="ck_scheduled_calls_status",
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    patient_id: Mapped[uuid.UUID] = _uuid_fk("patients.id")
+    call_type: Mapped[str] = mapped_column(Text, nullable=False)
+    slot_key: Mapped[str] = mapped_column(Text, nullable=False)
+    due_at: Mapped[datetime] = mapped_column(UTCDateTime, nullable=False)
+    status: Mapped[str] = mapped_column(Text, nullable=False, default="pending")
+    attempts: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    bolna_call_id: Mapped[str | None] = mapped_column(Text, nullable=True)
+    note: Mapped[str | None] = mapped_column(Text, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, nullable=False, default=utcnow)
+    # Set by the scheduler, whose clock decides when a call has waited too long.
+    updated_at: Mapped[datetime] = mapped_column(UTCDateTime, nullable=False, default=utcnow)
+
+    def to_dict(self) -> dict:
+        return {
+            "id": str(self.id),
+            "call_type": self.call_type,
+            "due_at": to_iso(self.due_at),
+            "status": self.status,
+            "attempts": self.attempts,
+            "note": self.note,
+            "updated_at": to_iso(self.updated_at),
+        }
+
+
+class CallAttempt(Base):
+    """One dial, counted before it is placed. Shared by every API process."""
+
+    __tablename__ = "call_attempts"
+
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    phone_e164: Mapped[str] = mapped_column(Text, nullable=False, index=True)
+    attempted_at: Mapped[datetime] = mapped_column(
+        UTCDateTime, nullable=False, default=utcnow, index=True
+    )
 
 
 class WebhookDelivery(Base):

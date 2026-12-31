@@ -1,6 +1,5 @@
 // Preview rows are local fixtures. Device is applied only when the API sets ingest_origin.
 
-export const API_BASE = "http://127.0.0.1:5000"
 export const DEMO_PATIENT_ID = "11111111-1111-4111-8111-111111111111"
 
 export type IngestOrigin = "synthetic" | "manual" | "device"
@@ -302,7 +301,7 @@ export function fixtureSnapshot(): IngestSnapshot {
 }
 
 function patientUrl(patientId: string, suffix: string): string {
-  return `${API_BASE}/api/v1/patients/${patientId}${suffix}`
+  return `/api/v1/patients/${patientId}${suffix}`
 }
 
 function request(url: string, init?: RequestInit): Promise<Response> {

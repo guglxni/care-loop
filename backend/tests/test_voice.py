@@ -106,7 +106,7 @@ def test_onboarding_context_follows_the_linked_destination(client):
 
     linked = client.get(
         CONTEXT,
-        query_string={"purpose": "onboarding", "to_number": "+91 93725 01954"},
+        query_string={"purpose": "onboarding", "to_number": "+1 555 550 1954"},
     )
     assert linked.status_code == 200
     body = linked.get_json()

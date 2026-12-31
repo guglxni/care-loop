@@ -1,5 +1,6 @@
 """Patient profile and chart history."""
 
+import json
 import uuid
 
 from sqlalchemy import select
@@ -21,6 +22,12 @@ PROFILE_FIELDS = frozenset(
     }
 )
 RECENT_READING_LIMIT = 30
+# Set only by family_service. Replacing the contact drops it, because the
+# permission was given for the previous person.
+PERMISSION_KEY = "update_permission"
+MAX_ALLERGIES = 50
+MAX_ALLERGY_CHARS = 200
+MAX_EMERGENCY_CONTACT_CHARS = 2000
 
 
 def get_patient(session: Session, patient_id: str) -> Patient:
@@ -78,6 +85,8 @@ def update_profile(session: Session, patient_id: str, payload: dict) -> Patient:
         value = payload["allergies"]
         if not isinstance(value, list) or not all(isinstance(item, str) and item.strip() for item in value):
             details.append("allergies must be a list of strings")
+        elif len(value) > MAX_ALLERGIES or any(len(item) > MAX_ALLERGY_CHARS for item in value):
+            details.append("allergies is too long")
         else:
             changes["allergies"] = [item.strip() for item in value]
 
@@ -85,6 +94,10 @@ def update_profile(session: Session, patient_id: str, payload: dict) -> Patient:
         value = payload["emergency_contact"]
         if not isinstance(value, dict):
             details.append("emergency_contact must be an object")
+        elif PERMISSION_KEY in value:
+            details.append(f"emergency_contact.{PERMISSION_KEY} is set by the family-permission route")
+        elif len(json.dumps(value)) > MAX_EMERGENCY_CONTACT_CHARS:
+            details.append("emergency_contact is too long")
         else:
             changes["emergency_contact"] = value
 

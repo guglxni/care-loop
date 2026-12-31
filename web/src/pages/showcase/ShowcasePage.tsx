@@ -160,11 +160,10 @@ export function ShowcasePage() {
   }
 
   return (
-    <div className="flex w-full min-w-0 flex-col gap-12 text-ink">
+    <div className="flex w-full min-w-0 max-w-4xl flex-col gap-12 text-ink">
       <PageHeader
-        title="Hackathon showcase"
+        title="Build notes"
         lede="Presenter notes for Build Out Loud. Facts below are the Bolna link already recorded for CareLoop, plus the rules published on the Luma page."
-        note="Synthetic chart. Not medical advice. This page does not place a call."
       />
 
       <section className="flex flex-col gap-4">
@@ -391,7 +390,7 @@ function Fact({ label, children }: { label: string; children: string }) {
 function QuoteList({ title, items }: { title: string; items: string[] }) {
   return (
     <div className="rounded-2xl border border-line bg-card px-5 py-5">
-      <h3 className="font-serif text-lg font-medium text-ink">{title}</h3>
+      <h3 className="font-display text-lg font-semibold text-ink">{title}</h3>
       <ul className="mt-3 flex flex-col gap-2">
         {items.map((item) => (
           <li key={item} className="text-sm leading-6 text-ink">

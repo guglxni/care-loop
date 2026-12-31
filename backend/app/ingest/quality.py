@@ -12,6 +12,8 @@ from typing import NoReturn
 from app.errors import ValidationError
 from app.validation import require_datetime
 
+# format(Decimal("1e999999999"), "f") would build a gigabyte string.
+_MAX_EXPONENT = 15
 _FUTURE_SKEW = timedelta(minutes=5)
 # Same factor Nightscout and the forecast helper use for comparisons.
 MGDL_PER_MMOL = 18.0182
@@ -73,6 +75,8 @@ def _finite_number(value: object, field: str) -> Decimal:
         _reject([f"{field} must be a number"])
     if not number.is_finite():
         _reject([f"{field} must be a finite number"])
+    if number and abs(number.adjusted()) > _MAX_EXPONENT:
+        _reject([f"{field} is out of range"])
     return number
 
 

@@ -32,6 +32,8 @@ HORIZON = 6
 FORECAST_TIMEOUT_SECONDS = 15
 MGDL_PER_MMOL = 18.0182
 DISPLAY_STEP = timedelta(minutes=15)
+# One model run at a time. A run that passes the timeout keeps the lock until it ends.
+_FORECAST_LOCK = threading.Lock()
 CHECKPOINT_2_5 = "google/timesfm-2.5-200m-pytorch"
 CHECKPOINT_1 = "google/timesfm-1.0-200m-pytorch"
 CHECKPOINT_3 = "google/timesfm-3.0-pytorch"
@@ -199,6 +201,8 @@ def _checkpoint_cached(repo_id: str) -> bool:
 
 
 def _forecast_with_cap(backend: str, values: list[float]) -> list[float]:
+    if not _FORECAST_LOCK.acquire(blocking=False):
+        raise ForecastUnavailable(FAILED_NOTE)
     box: dict = {}
 
     def run() -> None:
@@ -213,6 +217,7 @@ def _forecast_with_cap(backend: str, values: list[float]) -> list[float]:
                 os.environ.pop("HF_HUB_OFFLINE", None)
             else:
                 os.environ["HF_HUB_OFFLINE"] = previous
+            _FORECAST_LOCK.release()
 
     thread = threading.Thread(target=run, name="timesfm-forecast", daemon=True)
     thread.start()
