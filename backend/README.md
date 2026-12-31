@@ -10,7 +10,7 @@ SQLite is used by `pytest` only. The running API uses Postgres. Do not point `DA
 cd backend
 python3 -m venv .venv
 source .venv/bin/activate
-pip install -r requirements.txt
+pip install -r requirements-dev.txt
 cp .env.example .env
 ```
 
@@ -22,7 +22,27 @@ For hosted Supabase, copy the connection string from the project settings and pu
 
 `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` are reserved for later storage work. These endpoints talk to Postgres through `DATABASE_URL` only. Leave the service role out of the browser.
 
-`BOLNA_WEBHOOK_SECRET` may be empty in development. When it is set, `POST /api/v1/bolna/webhook` requires the same value in the `X-Care-Loop-Secret` header. Production (`FLASK_ENV=production`) refuses webhooks until the secret is set. The process never places a Bolna call.
+For a deployment, install the pinned and hashed set instead: `pip install --require-hashes -r requirements.lock`. After changing `requirements.txt`, rebuild it with `uv pip compile requirements.txt --universal --python-version 3.11 --generate-hashes -o requirements.lock`.
+
+## Access
+
+Every route needs a key. Generate each value with `python3 -c "import secrets; print(secrets.token_urlsafe(32))"`.
+
+| Variable | Sent as | Reaches |
+| --- | --- | --- |
+| `CARE_LOOP_API_KEY` | `Authorization: Bearer <key>` | Every route except the webhook |
+| `CARE_LOOP_AGENT_KEY` | `Authorization: Bearer <key>` | Only the voice agent's nine tool routes, listed in `app/security.py` |
+| `BOLNA_WEBHOOK_SECRET` | `X-Care-Loop-Secret: <secret>` | `POST /api/v1/bolna/webhook` |
+
+While a value is blank, development accepts only direct requests from the same machine. A request through a tunnel or proxy gets 401. Production (`FLASK_ENV=production`) does not start without `CARE_LOOP_API_KEY` and `BOLNA_WEBHOOK_SECRET`, and it leaves the demo routes off unless `CARE_LOOP_ENABLE_DEMO=1`.
+
+Before exposing the API to Bolna, set all three. On the agent, set each tool's `api_token` to `Bearer <CARE_LOOP_AGENT_KEY>` and add the webhook header `X-Care-Loop-Secret`. The knowledge page is not an agent route, so Bolna cannot crawl it by URL.
+
+The Vite server adds the operator key to `/api` requests, so the browser never holds it. Anyone who can reach that server has operator access. Keep it on localhost.
+
+These keys identify the clinic and the agent, not individual users. Any operator can read any chart. Add per-user sign-in and patient-level checks before storing a real patient's data.
+
+Outbound calls are limited by country prefix and by hourly counts. See `.env.example`. The counts are kept per process.
 
 ## Schema and seed
 

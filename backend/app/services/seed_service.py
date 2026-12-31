@@ -294,7 +294,7 @@ def seed(session: Session) -> bool:
 
 
 def _ensure_participant_phone(session: Session) -> bool:
-    """Link +919372501954 to Ravi when his chart exists.
+    """Link the participant number to Ravi when his chart exists.
 
     Meera's contact_number stays +919840011223. This does not create Ravi.
     """

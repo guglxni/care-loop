@@ -5,6 +5,7 @@ from sqlalchemy.orm import Session
 from app.models import HealthReading
 from app.services.patient_service import get_patient
 from app.validation import (
+    glucose_in_range,
     optional_text,
     raise_if,
     reject_unknown_fields,
@@ -54,9 +55,9 @@ def record_glucose(session: Session, patient_id: str, payload: dict) -> HealthRe
     source = require_choice(payload, "source", GLUCOSE_SOURCES, details)
     device_id = optional_text(payload, "device_id", details, max_length=200)
     support = optional_text(payload, "support", details, max_length=500)
-    if value is not None and unit == "mg/dL" and not (value > 20 and value < 600):
+    if value is not None and unit == "mg/dL" and not glucose_in_range(value, unit):
         details.append("value must be greater than 20 and less than 600 for mg/dL")
-    if value is not None and unit == "mmol/L" and not (value > 1 and value < 33):
+    if value is not None and unit == "mmol/L" and not glucose_in_range(value, unit):
         details.append("value must be greater than 1 and less than 33 for mmol/L")
     raise_if(details)
     row = HealthReading(

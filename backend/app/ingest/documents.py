@@ -14,6 +14,7 @@ import math
 import re
 from datetime import date
 from io import BytesIO
+from itertools import islice
 
 from app.errors import ValidationError
 
@@ -22,6 +23,7 @@ NOT_A_CONFIRMED_PRESCRIPTION = (
 )
 MAX_TEXT_CHARS = 200_000
 MAX_FILE_BYTES = 5_000_000
+MAX_PDF_PAGES = 50
 
 _LAB_LINE = re.compile(
     r"(?P<test_name>[A-Za-z][A-Za-z0-9 /()+-]{0,80}?)\s*:\s*"
@@ -122,6 +124,7 @@ def resolve_document_text(
 def extract_fields(text: str) -> dict:
     """Pull lab rows and medication lines out of synthetic report text."""
 
+    text = _collapse_whitespace(text)
     labs: list[dict] = []
     seen_labs: set[tuple] = set()
     for match in _LAB_LINE.finditer(text):
@@ -169,6 +172,16 @@ def extract_fields(text: str) -> dict:
         seen_meds.add(key)
         medications.append(row)
     return {"labs": labs, "medications": medications}
+
+
+def _collapse_whitespace(text: str) -> str:
+    """Reduce each whitespace run to one character, keeping line breaks.
+
+    The patterns above backtrack quadratically over a long run of spaces, so a
+    200,000 character document could hold a worker for minutes.
+    """
+
+    return re.sub(r"\s+", lambda run: "\n" if "\n" in run.group() else " ", text)
 
 
 def _json_number(value: float) -> int | float:
@@ -243,7 +256,7 @@ def _pdf_extractor():
     if PdfReader is not None:
         def _pypdf(raw: bytes) -> str:
             reader = PdfReader(BytesIO(raw))
-            return "\n".join(page.extract_text() or "" for page in reader.pages)
+            return "\n".join(page.extract_text() or "" for page in islice(reader.pages, MAX_PDF_PAGES))
 
         return _pypdf
     try:
@@ -252,6 +265,6 @@ def _pdf_extractor():
         return None
 
     def _pdfminer(raw: bytes) -> str:
-        return extract_text(BytesIO(raw)) or ""
+        return extract_text(BytesIO(raw), maxpages=MAX_PDF_PAGES) or ""
 
     return _pdfminer

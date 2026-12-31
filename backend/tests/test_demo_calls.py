@@ -5,7 +5,7 @@ from tests.helpers import assert_error, voice_calls
 
 DEMO_CALLS = "/api/v1/demo/calls"
 RAVI_ID = "a52a0000-0000-4000-8000-000000000052"
-MEERA_MOBILE = "+919372501954"
+MEERA_MOBILE = "+15555501954"
 
 
 def _block_network(*_args, **_kwargs):
@@ -26,7 +26,7 @@ def test_demo_call_to_linked_mobile_keeps_the_named_patient(client, monkeypatch)
         json={
             "patient_name": "Ravi Sharma",
             "scenario": "onboarding",
-            "to": "+91 93725 01954",
+            "to": "+1 555 550 1954",
         },
     )
     assert response.status_code == 201

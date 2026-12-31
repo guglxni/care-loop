@@ -9,6 +9,7 @@ reports it. An inferred log does not mark that dose missed.
 """
 
 import json
+import os
 import sqlite3
 import uuid
 from datetime import date, datetime, time, timedelta, timezone
@@ -18,7 +19,8 @@ from sqlalchemy.exc import OperationalError
 from app.timeutil import json_number, to_iso
 
 PATIENT_ID = uuid.UUID("a52a0000-0000-4000-8000-000000000052")
-PARTICIPANT_PHONE = "+919372501954"
+# Fictional. Set DEMO_PARTICIPANT_PHONE to link a real test phone without committing it.
+PARTICIPANT_PHONE = "+15555501954"
 PARTICIPANT_PHONE_LINK_ID = uuid.UUID("a52a0000-0000-4000-8000-0000000000f1")
 DIABETES_ID = uuid.UUID("a52a0000-0000-4000-8000-0000000000d1")
 HYPERTENSION_ID = uuid.UUID("a52a0000-0000-4000-8000-0000000000d2")
@@ -202,7 +204,7 @@ def ensure_seeded(session) -> bool:
 
 
 def claim_participant_phone(session) -> bool:
-    """Point +919372501954 at Ravi. Does not commit. No-op when Ravi is absent."""
+    """Point the participant number at Ravi. Does not commit. No-op when Ravi is absent."""
     from app.models import Patient
     from app.phones import claim_phone_link
 
@@ -211,7 +213,7 @@ def claim_participant_phone(session) -> bool:
     return claim_phone_link(
         session,
         PATIENT_ID,
-        PARTICIPANT_PHONE,
+        os.environ.get("DEMO_PARTICIPANT_PHONE", "").strip() or PARTICIPANT_PHONE,
         "mobile",
         link_id=PARTICIPANT_PHONE_LINK_ID,
     )

@@ -5,31 +5,26 @@ the body. The destination number only rings. A patient_phone_links row does
 not replace that patient. Inbound webhook resolution still uses the link table.
 """
 
-import re
-
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.demo.ravi import PATIENT_ID as RAVI_ID
-from app.demo.ravi import STORED_CONTACT, ensure_seeded
+from app.demo.ravi import ensure_seeded
 from app.errors import ConflictError, NotFoundError
 from app.models import Patient, VoiceCall
-from app.services.bolna_outbound import FROM_NUMBER
+from app.services.call_guard import check_destination
 from app.services.outbound_call import deliver_outbound_call, log_outbound
 from app.services.outbound_context import canonical_call_type
-from app.services.reminder_service import SYNTHETIC_NUMBER
 from app.validation import raise_if, reject_unknown_fields
 
 DEMO_CALL_FIELDS = frozenset({"patient_id", "patient_name", "scenario", "to"})
-BLOCKED_NUMBERS = frozenset({SYNTHETIC_NUMBER, FROM_NUMBER, STORED_CONTACT})
-_E164 = re.compile(r"^\+[1-9]\d{1,14}$")
 
 
 def start_demo_call(session: Session, payload: dict) -> dict:
     details: list[str] = []
     reject_unknown_fields(payload, DEMO_CALL_FIELDS, details)
     _optional_name(payload, details)
-    recipient = _recipient(payload, details)
+    recipient = check_destination(payload.get("to"), details)
     raise_if(details)
     assert recipient is not None
 
@@ -88,24 +83,3 @@ def _optional_name(payload: dict, details: list[str]) -> None:
         return
     if not isinstance(payload["patient_name"], str) or not payload["patient_name"].strip():
         details.append("patient_name must be a string")
-
-
-def _recipient(payload: dict, details: list[str]) -> str | None:
-    raw = payload.get("to")
-    if not isinstance(raw, str):
-        details.append("to must be an E.164 phone number")
-        return None
-    number = "".join(raw.split())
-    if not _E164.fullmatch(number):
-        details.append("to must be an E.164 phone number")
-        return None
-    if number == SYNTHETIC_NUMBER:
-        details.append("to +919840011223 is the synthetic chart number and cannot be dialed")
-        return None
-    if number == STORED_CONTACT:
-        details.append("to +15555501052 is the synthetic stored contact and cannot be dialed")
-        return None
-    if number in BLOCKED_NUMBERS:
-        details.append("to is the CareLoop line and cannot be dialed")
-        return None
-    return number

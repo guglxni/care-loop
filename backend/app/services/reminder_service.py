@@ -5,22 +5,17 @@ The patient id in the URL is used only when the destination is not linked.
 """
 
 import os
-import re
 
 from sqlalchemy.orm import Session
 
-from app.demo.ravi import STORED_CONTACT
 from app.errors import ConflictError
 from app.phones import resolve_patient_id_by_phone
-from app.services.bolna_outbound import FROM_NUMBER
+from app.services.call_guard import check_destination
 from app.services.outbound_call import deliver_outbound_call, log_outbound
 from app.services.outbound_context import canonical_call_type
 from app.validation import raise_if, reject_unknown_fields
 
 REMIND_FIELDS = frozenset({"to", "purpose", "call_type"})
-SYNTHETIC_NUMBER = "+919840011223"
-BLOCKED_NUMBERS = frozenset({SYNTHETIC_NUMBER, FROM_NUMBER, STORED_CONTACT})
-_E164 = re.compile(r"^\+[1-9]\d{1,14}$")
 
 
 def queue_reminder(session: Session, patient_id: str, payload: dict) -> dict:
@@ -63,20 +58,4 @@ def _recipient(payload: dict, details: list[str]) -> str | None:
         if not raw:
             details.append("to is required when USER_PHONE_NUMBER is unset")
             return None
-    if not isinstance(raw, str):
-        details.append("to must be an E.164 phone number")
-        return None
-    number = "".join(raw.split())
-    if not _E164.fullmatch(number):
-        details.append("to must be an E.164 phone number")
-        return None
-    if number == SYNTHETIC_NUMBER:
-        details.append("to +919840011223 is the synthetic chart number and cannot be dialed")
-        return None
-    if number == STORED_CONTACT:
-        details.append("to +15555501052 is the synthetic stored contact and cannot be dialed")
-        return None
-    if number in BLOCKED_NUMBERS:
-        details.append("to is the CareLoop line and cannot be dialed")
-        return None
-    return number
+    return check_destination(raw, details)

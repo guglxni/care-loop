@@ -452,6 +452,6 @@ VALUES
   )
 ON CONFLICT (id) DO NOTHING;
 
--- Chart contact_number stays +919840011223. +919372501954 is not Meera's
+-- Chart contact_number stays +919840011223. +15555501954 is not Meera's
 -- phone link. supabase/seed/0002_ravi.sql attaches that number to Ravi Sharma.
 -- +14235838428 is the CareLoop line and is not inserted here.

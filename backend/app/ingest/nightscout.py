@@ -26,6 +26,7 @@ from sqlalchemy import insert, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app.http_client import open_without_redirects
 from app.errors import NotFoundError, ValidationError
 from app.ingest.models import IngestSyncRun, ensure_ingest_schema
 from app.ingest.quality import (
@@ -38,6 +39,7 @@ from app.ingest.quality import (
 from app.models import HealthReading
 from app.services.patient_service import get_patient
 from app.timeutil import utcnow
+from app.validation import glucose_in_range
 
 logger = logging.getLogger(__name__)
 
@@ -61,7 +63,7 @@ UNAVAILABLE_HTTP = (
     "Nightscout is unavailable because the entries request failed. No readings were stored."
 )
 BAD_URL_MESSAGE = (
-    "NIGHTSCOUT_URL must be an http or https URL and must not include a username or password."
+    "NIGHTSCOUT_URL must be an https URL (http only for this machine) and must not include a username or password."
 )
 UNITS_UNREAD = (
     "Site units were not read. Entries that do not name units are stored as mg/dL."
@@ -202,6 +204,9 @@ def site_base(url: str) -> str:
     parsed = urlsplit(url.strip())
     if parsed.scheme not in {"http", "https"} or not parsed.hostname:
         raise NightscoutUnavailable(BAD_URL_MESSAGE)
+    # The token is a request header, so plain http would expose it.
+    if parsed.scheme == "http" and parsed.hostname not in {"localhost", "127.0.0.1", "::1"}:
+        raise NightscoutUnavailable(BAD_URL_MESSAGE)
     if parsed.username or parsed.password:
         raise NightscoutUnavailable(BAD_URL_MESSAGE)
     path = parsed.path.rstrip("/")
@@ -233,7 +238,7 @@ def fetch_site_unit(base: str, token: str) -> tuple[str | None, str | None]:
 
 
 def _urlopen(request, timeout: float):
-    return urllib.request.urlopen(request, timeout=timeout)
+    return open_without_redirects(request, timeout=timeout)
 
 
 def _get_json(url: str, token: str) -> object:
@@ -360,9 +365,12 @@ def prepare_entry(entry: object, *, site_unit: str | None, synthetic: bool) -> P
     if unit is None:
         return None
     try:
-        _submitted, canonical = normalize_glucose(sgv, unit)
+        submitted, canonical = normalize_glucose(sgv, unit)
         stored = Decimal(number_token(sgv))
     except ValidationError:
+        return None
+    # Nightscout sends sensor error codes as very low sgv values.
+    if not glucose_in_range(submitted, canonical):
         return None
     if synthetic:
         support = FIXTURE_SUPPORT
@@ -453,7 +461,7 @@ def _result_message(base: str, skipped: int, note: str | None) -> str:
     if skipped:
         parts.append(
             f"{skipped} entries were skipped because they were incomplete, not type sgv, "
-            "or failed the timestamp or unit checks."
+            "or failed the timestamp, unit, or range checks."
         )
     return " ".join(parts)
 

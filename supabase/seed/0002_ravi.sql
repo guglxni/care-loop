@@ -344,7 +344,7 @@ VALUES
   )
 ON CONFLICT (id) DO NOTHING;
 
--- +919372501954 resolves to Ravi. Meera's chart contact stays +919840011223.
+-- +15555501954 resolves to Ravi. Meera's chart contact stays +919840011223.
 -- +14235838428 is the CareLoop line and is not linked. Skipped when 0003
 -- has not created patient_phone_links yet.
 DO $$
@@ -352,6 +352,11 @@ BEGIN
   IF to_regclass('public.patient_phone_links') IS NULL THEN
     RETURN;
   END IF;
+  -- The seeded row may hold an earlier number.
+  DELETE FROM patient_phone_links
+  WHERE id = 'a52a0000-0000-4000-8000-0000000000f1'
+    AND phone_e164 <> '+15555501954';
+
   INSERT INTO patient_phone_links (
     id,
     patient_id,
@@ -361,7 +366,7 @@ BEGIN
   VALUES (
     'a52a0000-0000-4000-8000-0000000000f1',
     'a52a0000-0000-4000-8000-000000000052',
-    '+919372501954',
+    '+15555501954',
     'mobile'
   )
   ON CONFLICT (phone_e164) DO UPDATE

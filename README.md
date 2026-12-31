@@ -136,7 +136,7 @@ SQLite is for `pytest` only. The running API expects Postgres.
 cd backend
 python3 -m venv .venv
 source .venv/bin/activate
-pip install -r requirements.txt
+pip install -r requirements-dev.txt
 cp .env.example .env
 ```
 
@@ -186,10 +186,17 @@ A fixture preview is not a device row.
 
 - No real patient chart belongs in this environment.
 - `.env` is gitignored. `backend/.env.example` has empty secrets and a local Postgres URL.
-- Production refuses Bolna webhooks until `BOLNA_WEBHOOK_SECRET` is set. Clients send it as `X-Care-Loop-Secret`.
+- The API needs a key. Without one it accepts only direct requests from the same machine, so set the keys before opening a tunnel. See [Access](backend/README.md#access).
+- Outbound calls are limited by country and by the hour.
+- Bolna sends `BOLNA_WEBHOOK_SECRET` as `X-Care-Loop-Secret`. Production does not start without it.
 - The synthetic chart number and the Care Loop line are rejected as outbound destinations.
 - Urgent symptoms collected on a call are for a clinician. The agent does not tell the person what dose to take.
 
 ## Design
 
 The app, the deck, and this README share one palette: warm paper `#f6f3ec`, ink `#241f1a`, sage `#1e6b44`, and a muted blue `#2a5f86`. Titles are serif. Numbers are tabular. A wider social card for the GitHub preview is at [`docs/images/social-preview.png`](docs/images/social-preview.png).
+
+## Contributors
+
+- [Aaryan Guglani](https://github.com/guglxni)
+- [Anushka Toshniwal](https://github.com/anushkatoshniwal)

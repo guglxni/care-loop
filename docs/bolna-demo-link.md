@@ -30,11 +30,11 @@ If they report chest pain, fainting, severe dizziness, trouble breathing, confus
 
 ## Answered outbound call
 
-Execution `509df70d-9023-4a98-897a-84354189866b` completed. It was an outbound call from `+14235838428` to `+919372501954` for agent `8ad7201e-2fe5-4595-8a45-35ed60fb1fcd`. `conversation_duration` was 122 seconds. `termination_reason` was `unknown`. The person spoke. The transcript includes the user line `hello hello`. The companion stayed in English. `user_data.preferred_language` was `en`.
+Execution `509df70d-9023-4a98-897a-84354189866b` completed. It was an outbound call from `+14235838428` to `[participant number]` for agent `8ad7201e-2fe5-4595-8a45-35ed60fb1fcd`. `conversation_duration` was 122 seconds. `termination_reason` was `unknown`. The person spoke. The transcript includes the user line `hello hello`. The companion stayed in English. `user_data.preferred_language` was `en`.
 
-The chart fetch failed. `get_execution` had no `tool_call_logs`. The debug function-call log shows two `get_context` requests, both with `purpose` `onboarding` and patient id `a52a0000-0000-4000-8000-000000000052` (Ravi Sharma). Both responses were HTTP 400: `purpose must be one of: glucose_check, bp_check, medication_check, appointment_reminder, general`. The tunnel `https://echo-criterion-revolutionary-months.trycloudflare.com` was up. That URL returned 400, not a connection failure, 404, or auth error. Webhooks to the same host returned 200. The call context used Ravi's id. `+919372501954` belongs to Meera Iyer (`11111111-1111-4111-8111-111111111111`) when that number is in `patient_phone_links`, so a call to that number should load her chart.
+The chart fetch failed. `get_execution` had no `tool_call_logs`. The debug function-call log shows two `get_context` requests, both with `purpose` `onboarding` and patient id `a52a0000-0000-4000-8000-000000000052` (Ravi Sharma). Both responses were HTTP 400: `purpose must be one of: glucose_check, bp_check, medication_check, appointment_reminder, general`. The tunnel `https://echo-criterion-revolutionary-months.trycloudflare.com` was up. That URL returned 400, not a connection failure, 404, or auth error. Webhooks to the same host returned 200. The call context used Ravi's id. `[participant number]` belongs to Meera Iyer (`11111111-1111-4111-8111-111111111111`) when that number is in `patient_phone_links`, so a call to that number should load her chart.
 
-No second call was placed. After the fix, `GET` of that public context URL with `purpose=onboarding` returns 200. The same URL with `to_number=+919372501954` returns Meera Iyer, `11111111-1111-4111-8111-111111111111`. That check was an HTTP GET.
+No second call was placed. After the fix, `GET` of that public context URL with `purpose=onboarding` returns 200. The same URL with `to_number=[participant number]` returns Meera Iyer, `11111111-1111-4111-8111-111111111111`. That check was an HTTP GET.
 
 ## Earlier link check
 
@@ -95,7 +95,7 @@ No outbound call was placed.
 
 ## Outbound check-in attempt
 
-One `start_outbound_call` was sent to `+919372501954` from `+14235838428` for agent `8ad7201e-2fe5-4595-8a45-35ed60fb1fcd`, with `user_data` `patient_id` `11111111-1111-4111-8111-111111111111`, `preferred_language` `en`, `purpose` `medication_check`, and `clinic` `CityCare Clinic`.
+One `start_outbound_call` was sent to `[participant number]` from `+14235838428` for agent `8ad7201e-2fe5-4595-8a45-35ed60fb1fcd`, with `user_data` `patient_id` `11111111-1111-4111-8111-111111111111`, `preferred_language` `en`, `purpose` `medication_check`, and `clinic` `CityCare Clinic`.
 
 Bolna refused the call before an execution id existed. Exact error:
 

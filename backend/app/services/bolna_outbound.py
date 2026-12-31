@@ -5,9 +5,16 @@ import os
 import urllib.error
 import urllib.request
 
+from app.http_client import open_without_redirects
+
 BOLNA_CALL_URL = "https://api.bolna.ai/call"
 AGENT_ID = "8ad7201e-2fe5-4595-8a45-35ed60fb1fcd"
 FROM_NUMBER = "+14235838428"
+MAX_RESPONSE_BYTES = 1_000_000
+
+
+class BolnaError(RuntimeError):
+    """A call failure whose message is safe to return to the client."""
 
 
 def start_outbound_call(
@@ -20,7 +27,7 @@ def start_outbound_call(
     """Place one outbound call and return the Bolna execution id."""
     api_key = os.environ.get("BOLNA_API_KEY", "").strip()
     if not api_key:
-        raise RuntimeError("BOLNA_API_KEY is required to place a call")
+        raise BolnaError("BOLNA_API_KEY is required to place a call")
     body = {
         "agent_id": agent_id,
         "recipient_phone_number": recipient_phone_number,
@@ -38,15 +45,17 @@ def start_outbound_call(
         method="POST",
     )
     try:
-        with urllib.request.urlopen(request, timeout=20) as response:
-            payload = json.loads(response.read().decode("utf-8"))
+        with open_without_redirects(request, timeout=20) as response:
+            payload = json.loads(response.read(MAX_RESPONSE_BYTES).decode("utf-8"))
     except urllib.error.HTTPError as exc:
-        raise RuntimeError(f"Bolna call was rejected with HTTP {exc.code}") from exc
-    except urllib.error.URLError as exc:
-        raise RuntimeError("Bolna call could not be reached") from exc
+        raise BolnaError(f"Bolna call was rejected with HTTP {exc.code}") from exc
+    except OSError as exc:
+        raise BolnaError("Bolna call could not be reached") from exc
+    except ValueError as exc:
+        raise BolnaError("Bolna did not return an execution id") from exc
     if not isinstance(payload, dict):
-        raise RuntimeError("Bolna did not return an execution id")
+        raise BolnaError("Bolna did not return an execution id")
     execution_id = payload.get("execution_id")
     if not isinstance(execution_id, str) or not execution_id.strip():
-        raise RuntimeError("Bolna did not return an execution id")
+        raise BolnaError("Bolna did not return an execution id")
     return execution_id.strip()

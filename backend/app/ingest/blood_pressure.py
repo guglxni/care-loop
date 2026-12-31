@@ -163,6 +163,14 @@ def _parse_csv(value, details: list[str]) -> list[dict]:
     if len(value) > 500_000:
         details.append("csv_text is too long")
         return []
+    try:
+        return _read_csv_rows(value, details)
+    except csv.Error:
+        details.append("csv_text could not be read")
+        return []
+
+
+def _read_csv_rows(value: str, details: list[str]) -> list[dict]:
     reader = csv.DictReader(StringIO(value))
     fieldnames = reader.fieldnames or []
     headers = {(name or "").strip().lower() for name in fieldnames}

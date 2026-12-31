@@ -1,6 +1,7 @@
 """Shared request checks. Clinical range rules live in the services that own them."""
 
 import math
+import re
 import uuid
 from datetime import datetime, timedelta, timezone
 
@@ -47,6 +48,7 @@ _NO_PRESCRIBE = (
     "This endpoint does not record a diagnosis, prescription, or dose change."
 )
 _FUTURE_SKEW = timedelta(minutes=5)
+_CONTACT_NUMBER = re.compile(r"\+[0-9]{2,31}")
 
 
 def raise_if(details: list[str]) -> None:
@@ -59,7 +61,10 @@ def raise_if(details: list[str]) -> None:
 
 
 def read_json_object() -> dict:
-    data = request.get_json(silent=True)
+    try:
+        data = request.get_json(silent=True)
+    except RecursionError:
+        data = None
     if not isinstance(data, dict):
         raise ValidationError("Request validation failed", ["body must be a JSON object"])
     return data
@@ -160,7 +165,18 @@ def _number(value: object, field: str, details: list[str]) -> float | None:
     if isinstance(value, float) and not math.isfinite(value):
         details.append(f"{field} must be a finite number")
         return None
-    return float(value)
+    try:
+        return float(value)
+    except OverflowError:
+        details.append(f"{field} must be a finite number")
+        return None
+
+
+def glucose_in_range(value: float, unit: str) -> bool:
+    """Plausible meter range. Outside it a number is a sensor code or a typing error."""
+    if unit == "mg/dL":
+        return 20 < value < 600
+    return 1 < value < 33
 
 
 def require_datetime(
@@ -188,7 +204,11 @@ def require_datetime(
     if parsed.tzinfo is None or parsed.utcoffset() is None:
         details.append(f"{field} must include a timezone offset")
         return None
-    utc_value = parsed.astimezone(timezone.utc)
+    try:
+        utc_value = parsed.astimezone(timezone.utc)
+    except OverflowError:
+        details.append(f"{field} is out of range")
+        return None
     if reject_far_future and utc_value - datetime.now(timezone.utc) > _FUTURE_SKEW:
         details.append(f"{field} must not be more than 5 minutes in the future")
         return None
@@ -219,11 +239,14 @@ def normalize_contact_number(value: object, details: list[str]) -> str | None:
     if not isinstance(value, str):
         details.append("contact_number must be a string starting with +")
         return None
-    normalized = "".join(value.split())
-    if len(normalized) < 2 or not normalized.startswith("+"):
+    normalized = re.sub(r"[\s().-]", "", value)
+    if not normalized.startswith("+"):
         details.append("contact_number must start with +")
         return None
     if len(normalized) > 32:
         details.append("contact_number is too long")
+        return None
+    if _CONTACT_NUMBER.fullmatch(normalized) is None:
+        details.append("contact_number must be + followed by digits")
         return None
     return normalized

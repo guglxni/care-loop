@@ -1,6 +1,7 @@
 """Knowledge page for one chart. These tests do not dial or call Bolna."""
 
 import inspect
+from datetime import datetime, timezone
 
 import app.knowledge as knowledge
 from app.demo.ravi import PARTICIPANT_PHONE, PATIENT_ID as RAVI_ID
@@ -28,7 +29,16 @@ def test_route_is_registered_on_the_knowledge_blueprint(app):
     assert "start_outbound_call" not in service
 
 
-def test_ravi_document_lists_his_chart(client):
+class ChartDay(datetime):
+    """The seeded visit is in November 2026, so "next consultation" needs a fixed clock."""
+
+    @classmethod
+    def now(cls, tz=None):
+        return datetime(2026, 11, 15, 12, 0, tzinfo=timezone.utc)
+
+
+def test_ravi_document_lists_his_chart(client, monkeypatch):
+    monkeypatch.setattr("app.services.consultation_service.datetime", ChartDay)
     assert client.get("/api/v1/demo/ravi").status_code == 200
     response = client.get(RAVI_KNOWLEDGE)
     assert response.status_code == 200

@@ -13,7 +13,7 @@ from tests.helpers import assert_error, voice_calls
 DEMO_CALLS = "/api/v1/demo/calls"
 MISSING_PATIENT = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
 USER_NUMBER = "+15555550123"
-MEERA_MOBILE = "+919372501954"
+MEERA_MOBILE = "+15555501954"
 CONTEXT_FIELDS = {
     "patient_id",
     "patient_name",
@@ -110,7 +110,7 @@ def test_onboarding_context_includes_the_clinic_name(client, bolna_calls):
         json={
             "patient_name": "Ravi Sharma",
             "scenario": "onboarding",
-            "to": "+91 93725 01954",
+            "to": "+1 555 550 1954",
         },
     )
     assert response.status_code == 201

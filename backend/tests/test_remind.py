@@ -100,10 +100,10 @@ def test_remind_keeps_the_selected_patient_when_the_phone_is_linked(client, boln
     client.get("/api/v1/demo/ravi")
     response = client.post(
         f"/api/v1/patients/{RAVI_ID}/bolna/remind",
-        json={"to": "+91 93725 01954", "purpose": "medication_check"},
+        json={"to": "+1 555 550 1954", "purpose": "medication_check"},
     )
     assert response.status_code == 201
-    assert bolna_calls[0]["recipient_phone_number"] == "+919372501954"
+    assert bolna_calls[0]["recipient_phone_number"] == "+15555501954"
     assert bolna_calls[0]["from_phone_number"] == FROM_NUMBER
     assert bolna_calls[0]["user_data"]["patient_id"] == str(RAVI_ID)
     assert bolna_calls[0]["user_data"]["patient_name"] == "Ravi Sharma"
@@ -117,14 +117,14 @@ def test_remind_user_data_follows_the_linked_mobile(client, bolna_calls):
     assert client.get("/api/v1/demo/ravi").status_code == 200
     response = client.post(
         REMIND,
-        json={"to": "+919372501954", "purpose": "medication_check"},
+        json={"to": "+15555501954", "purpose": "medication_check"},
     )
     assert response.status_code == 201
     assert response.get_json()["patient_id"] == str(RAVI_ID)
     assert bolna_calls[0]["user_data"]["patient_id"] == str(RAVI_ID)
     assert bolna_calls[0]["user_data"]["patient_name"] == "Ravi Sharma"
     assert bolna_calls[0]["user_data"]["doctor_name"] == "Dr. Mehta"
-    assert bolna_calls[0]["recipient_phone_number"] == "+919372501954"
+    assert bolna_calls[0]["recipient_phone_number"] == "+15555501954"
     stored = voice_calls(client.application)
     assert stored[0]["patient_id"] == str(RAVI_ID)
 
