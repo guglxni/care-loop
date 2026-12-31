@@ -8,7 +8,7 @@ import pytest
 from app.demo.ravi import EVENING_DOSE_AT, METFORMIN_ID, PATIENT_ID as RAVI_ID
 from app.services.bolna_outbound import AGENT_ID, FROM_NUMBER
 from app.services.seed_service import PATIENT_ID as MEERA_ID
-from tests.helpers import assert_error, voice_calls
+from tests.helpers import assert_error, placed_calls, ravi_agrees_to_calls, voice_calls
 
 DEMO_CALLS = "/api/v1/demo/calls"
 MISSING_PATIENT = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
@@ -64,6 +64,7 @@ def test_missing_patient_does_not_dial(client, bolna_calls, caplog):
 
 
 def test_medication_context_includes_the_unconfirmed_dose(client, bolna_calls, caplog):
+    ravi_agrees_to_calls(client)
     caplog.set_level(logging.INFO)
     response = client.post(
         DEMO_CALLS,
@@ -81,7 +82,7 @@ def test_medication_context_includes_the_unconfirmed_dose(client, bolna_calls, c
     assert user_data["patient_id"] == str(RAVI_ID)
     assert user_data["patient_name"] == "Ravi Sharma"
     assert user_data["call_type"] == "medication_adherence"
-    assert user_data["preferred_language"] == "en"
+    assert user_data["preferred_language"] == "hi"
     assert_language_follows_the_speaker(user_data)
     assert user_data["clinic_name"] == "CityCare Clinic"
     assert user_data["doctor_name"] == "Dr. Mehta"
@@ -93,7 +94,7 @@ def test_medication_context_includes_the_unconfirmed_dose(client, bolna_calls, c
     assert "missed" not in blob.lower()
     assert "Synthetic chart" not in blob
     assert "what can I help you with" not in blob.lower()
-    stored = voice_calls(client.application)
+    stored = placed_calls(client.application)
     assert stored[0]["patient_id"] == str(RAVI_ID)
     assert stored[0]["extracted_data"]["call_type"] == "medication_adherence"
     assert "Synthetic chart" not in (stored[0]["summary"] or "")
@@ -135,6 +136,7 @@ def test_onboarding_context_includes_the_clinic_name(client, bolna_calls):
 
 
 def test_weekly_checkin_includes_counts_and_missing_readings(client, bolna_calls):
+    ravi_agrees_to_calls(client)
     response = client.post(
         DEMO_CALLS,
         json={"scenario": "weekly", "to": USER_NUMBER},
@@ -151,7 +153,7 @@ def test_weekly_checkin_includes_counts_and_missing_readings(client, bolna_calls
 
 
 def test_inferred_miss_stays_unconfirmed(client, bolna_calls):
-    client.get("/api/v1/demo/ravi")
+    ravi_agrees_to_calls(client)
     _mark_inferred_missed(client.application)
     response = client.post(
         DEMO_CALLS,

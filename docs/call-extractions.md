@@ -32,6 +32,25 @@ Each disposition question in the three follow-up categories now says: if this to
 | Weekly check-in | `concern` | `fd515ba0-a702-4077-a199-92738b998105` | subjective text | Not_Discussed when no separate concern was raised |
 | Weekly check-in | `follow_up` | `7569d35e-ce1c-4d3f-b3b6-cfd70595a003` | objective | Yes, No, Not_Discussed |
 
+## What the chart does with the answers
+
+- `consented`: Yes from a completed call records consent. A later No withdraws it. Medication and weekly calls are not placed without recorded consent.
+- `preferred_language`: English, Hindi, or Kannada from a completed call is saved on the chart, and the next call starts in it. Any other answer changes nothing.
+- `medication_status`: saved for the latest dose due in the 24 hours before the call. If the patient takes several medicines and the answer names none, it opens a care item and no dose is marked.
+- `follow_up`: Yes opens a follow-up task. The older name `follow_up_required` still works.
+- `concern`: saved as a care event. It is high priority when it names an emergency symptom, such as chest pain, and medium otherwise. The same check reads `missed_reason`, because a medication call skips `concern`.
+
+The person's own lines in the transcript are also checked for emergency symptoms, even when the extraction found none and even when the call ended early.
+
+### Answers the chart accepts that the agent does not send yet
+
+Add these dispositions in Bolna to use them. Until then the chart keeps the extracted answer without a quote.
+
+- `medication_quote` and `concern_quote`: the person's exact words. They are kept only when found in the person's lines of the transcript. If a dose comes with a quote that is not there, the dose is saved as unknown.
+- `medications`: a list of `{name, status, reason, quote}`, for a call about several medicines.
+
+The emergency check is a fixed phrase list in `backend/app/calls/red_flags.py`. It can miss wording, and a clinician has not reviewed it. It does not contact anyone or replace emergency services.
+
 ## Onboarding transcript
 
 This table is the run from before the follow-up gate. It was not repeated after the gate.

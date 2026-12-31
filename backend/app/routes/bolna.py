@@ -6,6 +6,7 @@ from app.db import get_db
 from app.errors import UnauthorizedError, ValidationError
 from app.security import is_direct_local_request, log_denied, secrets_match
 from app.services import context_service, reminder_service, voice_service
+from app.services.review_service import review_after_write
 from app.validation import read_json_object
 
 bp = Blueprint("bolna", __name__)
@@ -38,6 +39,8 @@ def call_outcomes(patient_id: str):
 def webhook():
     _authorize_webhook()
     result = voice_service.accept_webhook(get_db(), read_json_object())
+    if "patient_id" in result.body:
+        review_after_write(get_db(), result.body["patient_id"])
     return jsonify(result.body), result.status
 
 

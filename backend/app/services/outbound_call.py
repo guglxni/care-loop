@@ -47,7 +47,7 @@ def deliver_outbound_call(
         raise
 
     try:
-        claim_call(recipient)
+        claim_call(session, recipient)
     except RateLimitError:
         log_outbound(context["patient_id"], context["call_type"], "failure")
         raise

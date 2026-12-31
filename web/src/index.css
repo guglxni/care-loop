@@ -1,35 +1,42 @@
 @import "tailwindcss";
 
 @theme {
-  --font-sans: "Source Sans 3", ui-sans-serif, system-ui, sans-serif;
-  --font-serif: "Source Serif 4", ui-serif, Georgia, "Times New Roman", serif;
+  --font-sans: "Hanken Grotesk Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Bricolage Grotesque Variable", ui-sans-serif, system-ui, sans-serif;
 
-  --color-canvas: #f6f3ee;
-  --color-sidebar: #f1ece5;
-  --color-ink: #221f1b;
-  --color-sage: #2f5d45;
-  --color-sage-strong: #244836;
-  --color-sage-soft: #e6efe9;
-  --color-calm: #3d5f78;
-  --color-calm-soft: #e6eef3;
-  --color-line: #e3dcd2;
-  --color-card: #fffcf9;
-  --color-muted: #5c564e;
-  --color-amber: #7a4e0d;
-  --color-amber-soft: #f4ecdf;
-  --color-neutral-soft: #efeae3;
+  --color-canvas: #f5f7f5;
+  --color-sidebar: #ffffff;
+  --color-card: #ffffff;
+  --color-ink: #10221c;
+  --color-muted: #52625b;
+  --color-line: #dce3de;
+  --color-neutral-soft: #edf1ee;
 
-  --radius-2xl: 16px;
+  /* Brand and primary actions. Also "reported": a person said it. */
+  --color-sage: #0b5f4a;
+  --color-sage-strong: #084a3a;
+  --color-sage-soft: #dff0e8;
+  /* "Measured": a device, clinic, or phone system recorded it. */
+  --color-calm: #1f4f8f;
+  --color-calm-soft: #e3ecf8;
+  /* "Unconfirmed", missed, and errors: someone should look. */
+  --color-amber: #8a4506;
+  --color-amber-soft: #fdeed6;
+  /* The dark band on public pages. */
+  --color-deep: #0c2a22;
+  --color-deep-raised: #143a30;
+  --color-deep-line: #2a5246;
+  --color-on-deep: #edf6f1;
+  --color-on-deep-muted: #a9c5ba;
+
+  --radius-2xl: 14px;
+  --shadow-raised: 0 1px 2px rgb(16 34 28 / 0.05), 0 12px 32px -16px rgb(16 34 28 / 0.18);
+  --ease-settle: cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
 @layer base {
   :root {
     color-scheme: light;
-    --ink: #221f1b;
-    --sage: #2f5d45;
-    --blue: #3d5f78;
-    --line: #e3dcd2;
-    --paper: #f6f3ee;
   }
 
   html,
@@ -45,7 +52,6 @@
     font-family: var(--font-sans);
     font-size: 16px;
     line-height: 1.5;
-    font-variant-numeric: tabular-nums;
     text-rendering: optimizeLegibility;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
@@ -61,8 +67,36 @@
     text-wrap: pretty;
   }
 
+  table,
+  time {
+    font-variant-numeric: tabular-nums;
+  }
+
   ::selection {
     background: var(--color-sage-soft);
     color: var(--color-ink);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html {
+    scroll-behavior: smooth;
+  }
+
+  .settle-in {
+    animation: settle-in 280ms var(--ease-settle) both;
+  }
+
+  @keyframes settle-in {
+    from {
+      opacity: 0;
+      transform: translateY(6px);
+    }
+  }
+}
+
+@media print {
+  .print-hidden {
+    display: none !important;
   }
 }

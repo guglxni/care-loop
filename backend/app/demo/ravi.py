@@ -16,6 +16,7 @@ from datetime import date, datetime, time, timedelta, timezone
 
 from sqlalchemy.exc import OperationalError
 
+from app.calls.consent import consent_recorded
 from app.timeutil import json_number, to_iso
 
 PATIENT_ID = uuid.UUID("a52a0000-0000-4000-8000-000000000052")
@@ -409,7 +410,14 @@ def snapshot_from_session(session) -> dict:
             }
             for row in logs
         ],
-        "voice_calls": [{"extracted_data": row.extracted_data or {}} for row in calls],
+        "voice_calls": [
+            {
+                "call_status": row.call_status,
+                "created_at": row.created_at,
+                "extracted_data": row.extracted_data or {},
+            }
+            for row in calls
+        ],
     }
 
 
@@ -685,7 +693,11 @@ def _snapshot_from_sqlite(connection: sqlite3.Connection) -> dict:
             for row in connection.execute("SELECT * FROM adherence_logs")
         ],
         "voice_calls": [
-            {"extracted_data": json.loads(row["extracted_data"])}
+            {
+                "call_status": row["call_status"],
+                "created_at": row["created_at"],
+                "extracted_data": json.loads(row["extracted_data"]),
+            }
             for row in connection.execute("SELECT * FROM voice_calls")
         ],
     }
@@ -860,17 +872,23 @@ def _delete_children(session) -> None:
 
     from app.models import (
         AdherenceLog,
+        CallPlan,
         CareEvent,
         CarePlan,
         Condition,
         Consultation,
         Document,
+        FactEvidence,
         HealthReading,
         Medication,
+        ScheduledCall,
         VoiceCall,
     )
 
     ordered = [
+        FactEvidence,
+        CallPlan,
+        ScheduledCall,
         AdherenceLog,
         VoiceCall,
         HealthReading,
@@ -915,11 +933,10 @@ def _logs_for_evening_dose(logs: list[dict]) -> list[dict]:
 
 
 def _consent_recorded(calls: list[dict]) -> bool:
-    for call in calls:
-        data = call.get("extracted_data") or {}
-        if data.get("consent_recorded") is True:
-            return True
-    return False
+    return consent_recorded(
+        (_instant(call["created_at"]), call["call_status"], call["extracted_data"])
+        for call in calls
+    )
 
 
 def _glucose_gaps(snapshot: dict) -> dict:
