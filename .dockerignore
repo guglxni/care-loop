@@ -1,0 +1,17 @@
+# Only what the image needs.
+*
+!backend/app
+!backend/requirements.lock
+!backend/requirements-serve.lock
+!intelligence
+!web
+!hosted.py
+!demo_site.py
+**/.env
+**/.env.*
+**/*.db
+**/__pycache__
+**/.pytest_cache
+**/tests
+web/node_modules
+web/dist

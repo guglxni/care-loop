@@ -3,10 +3,11 @@ import { BrowserRouter, Navigate, Route, Routes, useLocation } from "react-route
 import { AppShell } from "@/components/layout/AppShell"
 import { DemoGate } from "@/components/layout/DemoGate"
 import { LandingPage } from "@/pages/landing/LandingPage"
-import { ProposalPage } from "@/pages/proposal/ProposalPage"
 import { DoseTrackerProvider } from "@/state/dose-tracker"
 
 // Public pages load without the chart code. Each app page is its own chunk.
+// On a shared demo the server sends this one only after the passcode.
+const ProposalPage = lazy(() => import("@/pages/proposal/ProposalPage").then((m) => ({ default: m.ProposalPage })))
 const DashboardPage = lazy(() => import("@/pages/dashboard/DashboardPage").then((m) => ({ default: m.DashboardPage })))
 const CareTeamPage = lazy(() => import("@/pages/care-team/CareTeamPage").then((m) => ({ default: m.CareTeamPage })))
 const FamilyPage = lazy(() => import("@/pages/family/FamilyPage").then((m) => ({ default: m.FamilyPage })))
@@ -43,7 +44,6 @@ const APP_PAGES = [
 
 const PUBLIC_TITLES: Record<string, string> = {
   "/": "Care Loop: check-in calls that leave a care record",
-  "/for-curafamily": "An idea for CuraFamily | Care Loop",
 }
 
 function PageTitle() {
@@ -70,7 +70,16 @@ export default function App() {
       <DoseTrackerProvider>
         <Routes>
           <Route path="/" element={<LandingPage />} />
-          <Route path="/for-curafamily" element={<ProposalPage />} />
+          <Route
+            path="/for-curafamily"
+            element={
+              <DemoGate>
+                <Suspense fallback={<PageLoading />}>
+                  <ProposalPage />
+                </Suspense>
+              </DemoGate>
+            }
+          />
           <Route
             element={
               <DemoGate>

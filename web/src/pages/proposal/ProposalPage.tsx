@@ -1,4 +1,5 @@
 import { ArrowRight } from "lucide-react"
+import { useEffect } from "react"
 import { Link } from "react-router-dom"
 import { PublicPage, REPO_URL } from "@/components/layout/PublicPage"
 import { Badge, type BadgeTone } from "@/components/ui/badge"
@@ -67,6 +68,10 @@ const OPEN = [
 ]
 
 export function ProposalPage() {
+  useEffect(() => {
+    document.title = "An idea for CuraFamily | Care Loop"
+  }, [])
+
   return (
     <PublicPage>
       <div className="border-b border-line bg-amber-soft">

@@ -173,6 +173,10 @@ pytest
 
 The fixture patient on the API is Meera Iyer, `11111111-1111-4111-8111-111111111111`. The clinic demo patient is Ravi Sharma, `a52a0000-0000-4000-8000-000000000052`. Both charts are synthetic.
 
+## Host the shared demo
+
+[docs/deploy.md](docs/deploy.md) runs the website and API as one container on Azure, behind a passcode, with fictional patients and no calls.
+
 ## What is real, and what is a fixture
 
 | Claim | State |

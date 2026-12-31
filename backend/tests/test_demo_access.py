@@ -45,7 +45,7 @@ def test_the_passcode_opens_the_chart(visitor):
     response = visitor.sign_in(f" {PASSCODE} ")
     assert response.status_code == 200
     cookie = response.headers["Set-Cookie"]
-    assert all(flag in cookie for flag in ("Secure", "HttpOnly", "SameSite=Strict", "Path=/api/"))
+    assert all(flag in cookie for flag in ("Secure", "HttpOnly", "SameSite=Strict", "Path=/"))
     assert PASSCODE not in cookie and API_KEY not in cookie
     assert visitor.open(ACCESS).get_json() == {"signed_in": True}
     assert visitor.open(PROFILE).status_code == 200
@@ -79,7 +79,7 @@ def test_a_visitor_cannot_call_store_a_number_or_upload(visitor, shared):
 
 def test_an_edited_or_expired_cookie_is_refused(visitor, monkeypatch):
     visitor.sign_in()
-    value = visitor.client.get_cookie(COOKIE, "demo.example", "/api/").value
+    value = visitor.client.get_cookie(COOKIE, "demo.example", "/").value
     expires, signature = value.split(".")
     for forged in (f"{int(expires) + 1}.{signature}", expires, f"{expires}.", "x.y", f"²{expires}.{signature}"):
         headers = {"Cookie": f"{COOKIE}={forged}".encode().decode("latin-1")}
