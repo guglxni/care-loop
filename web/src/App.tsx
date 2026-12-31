@@ -1,37 +1,83 @@
-import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom"
+import { lazy, Suspense, useEffect } from "react"
+import { BrowserRouter, Navigate, Route, Routes, useLocation } from "react-router-dom"
 import { AppShell } from "@/components/layout/AppShell"
+import { LandingPage } from "@/pages/landing/LandingPage"
+import { ProposalPage } from "@/pages/proposal/ProposalPage"
 import { DoseTrackerProvider } from "@/state/dose-tracker"
-import { BloodPressurePage } from "@/pages/blood-pressure/BloodPressurePage"
-import { CalendarPage } from "@/pages/calendar/CalendarPage"
-import { CompanionPage } from "@/pages/companion/CompanionPage"
-import { DashboardPage } from "@/pages/dashboard/DashboardPage"
-import { DemoPage } from "@/pages/demo/DemoPage"
-import { GlucosePage } from "@/pages/glucose/GlucosePage"
-import { IngestPage } from "@/pages/ingest/IngestPage"
-import { MedicationsPage } from "@/pages/medications/MedicationsPage"
-import { ProfilePage } from "@/pages/profile/ProfilePage"
-import { ReportsPage } from "@/pages/reports/ReportsPage"
-import { ShowcasePage } from "@/pages/showcase/ShowcasePage"
+
+// Public pages load without the chart code. Each app page is its own chunk.
+const DashboardPage = lazy(() => import("@/pages/dashboard/DashboardPage").then((m) => ({ default: m.DashboardPage })))
+const FamilyPage = lazy(() => import("@/pages/family/FamilyPage").then((m) => ({ default: m.FamilyPage })))
+const ProfilePage = lazy(() => import("@/pages/profile/ProfilePage").then((m) => ({ default: m.ProfilePage })))
+const GlucosePage = lazy(() => import("@/pages/glucose/GlucosePage").then((m) => ({ default: m.GlucosePage })))
+const BloodPressurePage = lazy(() =>
+  import("@/pages/blood-pressure/BloodPressurePage").then((m) => ({ default: m.BloodPressurePage })),
+)
+const IngestPage = lazy(() => import("@/pages/ingest/IngestPage").then((m) => ({ default: m.IngestPage })))
+const MedicationsPage = lazy(() =>
+  import("@/pages/medications/MedicationsPage").then((m) => ({ default: m.MedicationsPage })),
+)
+const CalendarPage = lazy(() => import("@/pages/calendar/CalendarPage").then((m) => ({ default: m.CalendarPage })))
+const ReportsPage = lazy(() => import("@/pages/reports/ReportsPage").then((m) => ({ default: m.ReportsPage })))
+const CompanionPage = lazy(() => import("@/pages/companion/CompanionPage").then((m) => ({ default: m.CompanionPage })))
+const DemoPage = lazy(() => import("@/pages/demo/DemoPage").then((m) => ({ default: m.DemoPage })))
+const ShowcasePage = lazy(() => import("@/pages/showcase/ShowcasePage").then((m) => ({ default: m.ShowcasePage })))
+
+const APP_PAGES = [
+  { path: "/today", title: "Today", element: <DashboardPage /> },
+  { path: "/family", title: "Family update", element: <FamilyPage /> },
+  { path: "/profile", title: "Profile", element: <ProfilePage /> },
+  { path: "/glucose", title: "Glucose", element: <GlucosePage /> },
+  { path: "/blood-pressure", title: "Blood pressure", element: <BloodPressurePage /> },
+  { path: "/ingest", title: "Data sources", element: <IngestPage /> },
+  { path: "/medications", title: "Medicines", element: <MedicationsPage /> },
+  { path: "/calendar", title: "Calendar", element: <CalendarPage /> },
+  { path: "/reports", title: "Reports", element: <ReportsPage /> },
+  { path: "/companion", title: "Check-ins", element: <CompanionPage /> },
+  { path: "/demo", title: "Call console", element: <DemoPage /> },
+  { path: "/showcase", title: "Build notes", element: <ShowcasePage /> },
+]
+
+const PUBLIC_TITLES: Record<string, string> = {
+  "/": "Care Loop: check-in calls that leave a care record",
+  "/for-curafamily": "An idea for CuraFamily | Care Loop",
+}
+
+function PageTitle() {
+  const { pathname } = useLocation()
+  useEffect(() => {
+    const page = APP_PAGES.find((item) => item.path === pathname)
+    document.title = PUBLIC_TITLES[pathname] ?? (page ? `${page.title} | Care Loop` : "Care Loop")
+  }, [pathname])
+  return null
+}
+
+function PageLoading() {
+  return (
+    <p role="status" className="text-sm text-muted">
+      Loading page.
+    </p>
+  )
+}
 
 export default function App() {
   return (
     <BrowserRouter>
+      <PageTitle />
       <DoseTrackerProvider>
         <Routes>
+          <Route path="/" element={<LandingPage />} />
+          <Route path="/for-curafamily" element={<ProposalPage />} />
           <Route element={<AppShell />}>
-            <Route path="/" element={<DashboardPage />} />
-            <Route path="/profile" element={<ProfilePage />} />
-            <Route path="/glucose" element={<GlucosePage />} />
-            <Route path="/blood-pressure" element={<BloodPressurePage />} />
-            <Route path="/ingest" element={<IngestPage />} />
-            <Route path="/medications" element={<MedicationsPage />} />
-            <Route path="/calendar" element={<CalendarPage />} />
-            <Route path="/reports" element={<ReportsPage />} />
-            <Route path="/companion" element={<CompanionPage />} />
-            <Route path="/demo" element={<DemoPage />} />
-            <Route path="/showcase" element={<ShowcasePage />} />
-            <Route path="*" element={<Navigate to="/" replace />} />
+            {APP_PAGES.map((page) => (
+              <Route
+                key={page.path}
+                path={page.path}
+                element={<Suspense fallback={<PageLoading />}>{page.element}</Suspense>}
+              />
+            ))}
           </Route>
+          <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </DoseTrackerProvider>
     </BrowserRouter>

@@ -2,11 +2,11 @@
 
 from urllib.parse import unquote
 
-from flask import Blueprint, jsonify
+from flask import Blueprint, jsonify, request
 
 from app.db import get_db
 from app.phones import link_phone, list_phone_links, unlink_phone
-from app.services import patient_service
+from app.services import family_service, patient_service
 from app.validation import read_json_object
 
 bp = Blueprint("patients", __name__)
@@ -27,6 +27,16 @@ def patch_patient(patient_id: str):
 @bp.get("/api/v1/patients/<patient_id>/history")
 def get_history(patient_id: str):
     return jsonify(patient_service.get_history(get_db(), patient_id))
+
+
+@bp.get("/api/v1/patients/<patient_id>/family-update")
+def get_family_update(patient_id: str):
+    return jsonify(family_service.build_update(get_db(), patient_id, request.args.get("as_of")))
+
+
+@bp.put("/api/v1/patients/<patient_id>/family-permission")
+def put_family_permission(patient_id: str):
+    return jsonify(family_service.set_permission(get_db(), patient_id, read_json_object()))
 
 
 @bp.get("/api/v1/patients/<patient_id>/phone-links")

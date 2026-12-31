@@ -89,6 +89,8 @@ pytest
 | POST | `/api/v1/patients/<patient_id>/readings/blood-pressure` | 201 `{"readings": [...]}`. Systolic `secondary_value` is the diastolic. A pulse, when sent, is a third row. |
 | GET | `/api/v1/patients/<patient_id>/medications` | 200 active medication schedules |
 | POST | `/api/v1/patients/<patient_id>/adherence` | 201 one adherence row for an existing medication. A dose change is 400. |
+| GET | `/api/v1/patients/<patient_id>/family-update` | 200 what the named contact may see. `facts` and `follow_ups` are empty until permission is recorded. Each fact has a `basis` of `measured`, `reported`, `unconfirmed`, or `scheduled`. Call summaries and care notes are never included. Optional `as_of` is an ISO 8601 time with an offset. |
+| PUT | `/api/v1/patients/<patient_id>/family-permission` | 200. Body `{"allowed": true}` or `{"allowed": false}`. 409 when no named contact is on the chart. Replacing `emergency_contact` withdraws it. |
 | GET | `/api/v1/patients/<patient_id>/consultations/upcoming` | 200 `{"consultation": ...}` or `{"consultation": null}` |
 | POST | `/api/v1/consultations/<consultation_id>` | 200 updated status and/or `appointment_date` |
 | GET | `/api/v1/patients/<patient_id>/care-events` | 200 |

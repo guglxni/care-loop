@@ -29,23 +29,36 @@ Development data is synthetic. Meera Iyer and Ravi Sharma are fixtures. This rep
 | Beat | What happens | What does not happen |
 | --- | --- | --- |
 | Record | Glucose, pressure, medicines, visits, and language sit on the chart. | A CGM label is not a paired sensor. |
-| Mark | The person presses **I've taken it** or **Not taken**. | The app does not change the prescribed dose. |
+| Mark | The person presses **Taken** or **Not taken**. | The app does not change the prescribed dose. |
 | Ask | Not taken stays off the taken count and queues a check-in. | The call does not diagnose or prescribe. |
 
 ## What you can open
 
 | Surface | Route | What it holds |
 | --- | --- | --- |
-| Today | `/` | Latest glucose, blood pressure, adherence, next visit |
+| Landing | `/` | What Care Loop does, with a sample call beside its record |
+| Today | `/today` | What needs a follow-up, today's medicines, latest readings, next visits |
+| Family update | `/family` | What a named contact may see, once the patient's permission is recorded |
 | Profile | `/profile` | Name, conditions, language, phones |
 | Glucose | `/glucose` | mg/dL, time, context, and source |
 | Blood pressure | `/blood-pressure` | mmHg, time, source, optional pulse |
-| Medicines | `/medications` | Schedule, and taken or not taken |
+| Medicines | `/medications` | Today's doses, the last 7 days, and the prescribed schedule |
 | Calendar | `/calendar` | Visits, labs, and dose times |
 | Reports | `/reports` | Synthetic prescription and lab file names |
 | Data sources | `/ingest` | Synthetic, manual, and device rows |
-| Companion | `/companion` | Language and queued check-ins |
-| Clinic demo | `/demo` | Scripted scenarios. The operator starts them. |
+| Check-ins | `/companion` | What the next call will ask about, and past calls |
+| Call console | `/demo` | Scripted scenarios. The operator starts them. |
+| Proposal | `/for-curafamily` | An independent proposal. Care Loop is not affiliated with CuraFamily. |
+| Build notes | `/showcase` | Voice agent facts and event notes |
+
+Every fact on Today, Medicines, and the family update says how it is known:
+
+| Label | Meaning |
+| --- | --- |
+| Measured | A device, a clinic, or the phone system recorded it |
+| Reported | Someone said it, on a call or in the app. It is not proof. |
+| Unconfirmed | It was due and nothing on the chart settles it |
+| Scheduled | It has not happened yet |
 
 <p align="center">
   <img src="docs/images/slide-surfaces.png" alt="Table of Care Loop surfaces" width="92%" />

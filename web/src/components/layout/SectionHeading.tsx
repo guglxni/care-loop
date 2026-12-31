@@ -9,8 +9,8 @@ type SectionHeadingProps = {
 
 export function SectionHeading({ id, title, lede, className }: SectionHeadingProps) {
   return (
-    <div className={cn("flex max-w-3xl flex-col gap-2", className)}>
-      <h2 id={id} className="font-serif text-xl font-medium tracking-tight text-ink md:text-2xl">
+    <div className={cn("flex max-w-3xl flex-col gap-1", className)}>
+      <h2 id={id} className="font-display text-xl font-semibold tracking-tight text-ink">
         {title}
       </h2>
       {lede ? <p className="max-w-prose text-sm leading-6 text-muted">{lede}</p> : null}

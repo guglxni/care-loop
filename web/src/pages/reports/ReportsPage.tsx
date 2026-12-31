@@ -1,21 +1,14 @@
+import { FlaskConical, Pill, type LucideIcon } from "lucide-react";
 import { useId, useState, type ChangeEvent, type FormEvent } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input, Label, Select } from "@/components/ui/field";
 import { EmptyState } from "@/components/layout/EmptyState";
 import { PageHeader } from "@/components/layout/PageHeader";
-import { SectionHeading } from "@/components/layout/SectionHeading";
-import { documents, documentsPlaceholderNote } from "@/data/demo";
+import { documents } from "@/data/demo";
+import { formatDay } from "@/lib/dates";
 
-const TIME_ZONE = "Asia/Kolkata";
-const DEMO_CAPTION = "Demo data. Not medical advice.";
 type DocumentKind = "prescription" | "lab_report";
 type LocalDocument = {
   id: string;
@@ -29,26 +22,10 @@ const KIND_LABEL: Record<DocumentKind, string> = {
   lab_report: "Lab report",
 };
 
-const KIND_TONE: Record<DocumentKind, "blue" | "green"> = {
-  prescription: "blue",
-  lab_report: "green",
+const KIND_ICON: Record<DocumentKind, LucideIcon> = {
+  prescription: Pill,
+  lab_report: FlaskConical,
 };
-
-function parseIso(iso: string): Date {
-  if (/^\d{4}-\d{2}-\d{2}$/.test(iso)) return new Date(`${iso}T00:00:00+05:30`);
-  if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(iso)) return new Date(`${iso}:00+05:30`);
-  if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}$/.test(iso)) return new Date(`${iso}+05:30`);
-  return new Date(iso);
-}
-
-function formatDate(iso: string): string {
-  return new Intl.DateTimeFormat("en-IN", {
-    timeZone: TIME_ZONE,
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-  }).format(parseIso(iso));
-}
 
 function isKind(value: string): value is DocumentKind {
   return value === "prescription" || value === "lab_report";
@@ -85,7 +62,7 @@ export function ReportsPage() {
         id: `local-${current.length + 1}-${fileName}`,
         name: fileName,
         kind,
-        sizeLabel: "Not saved",
+        sizeLabel: "not saved",
       },
       ...current,
     ]);
@@ -94,25 +71,41 @@ export function ReportsPage() {
     setInputKey((key) => key + 1);
   }
 
-  return (
-    <div className="flex w-full min-w-0 flex-col gap-12 text-ink">
-      <PageHeader
-        title="Reports"
-        lede="Synthetic prescriptions and lab reports. Previews are unavailable in this demo."
-        note={DEMO_CAPTION}
-      />
+  const rows = [
+    ...localDocs.map((item) => ({ ...item, date: "This tab only" })),
+    ...history.map((item) => ({ ...item, date: formatDay(item.uploadedAt) })),
+  ];
 
-      <section className="flex flex-col gap-5">
-        <SectionHeading
-          title="Add a document name"
-          lede="Storage is not connected. Files are not saved."
-        />
-        <Card >
+  return (
+    <div className="flex w-full min-w-0 flex-col gap-8 text-ink">
+      <PageHeader title="Reports" lede="Prescriptions and lab reports, newest first. Files cannot be opened in this demo." />
+      <div className="grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_19rem]">
+        {rows.length === 0 ? (
+          <EmptyState title="No documents yet.">Add a prescription or lab report to list it here.</EmptyState>
+        ) : (
+          <Card>
+            <ul aria-label="Documents" className="divide-y divide-line">
+              {rows.map((document) => {
+                const Icon = KIND_ICON[document.kind];
+                return (
+                  <li key={document.id} className="flex items-center gap-4 px-5 py-4 md:px-6">
+                    <Icon aria-hidden="true" className="size-5 shrink-0 text-muted" strokeWidth={1.9} />
+                    <div className="min-w-0 flex-1">
+                      <p className="font-semibold break-words">{document.name}</p>
+                      <p className="text-sm text-muted">
+                        {document.date}, {document.sizeLabel}
+                      </p>
+                    </div>
+                    <Badge tone="neutral">{KIND_LABEL[document.kind]}</Badge>
+                  </li>
+                );
+              })}
+            </ul>
+          </Card>
+        )}
+        <Card>
           <CardHeader>
-            <CardTitle>Upload a prescription or lab report</CardTitle>
-            <CardDescription>
-              The name is added to a list on this page only. The file is not stored.
-            </CardDescription>
+            <CardTitle>Add a document</CardTitle>
           </CardHeader>
           <CardContent>
             <form className="flex flex-col gap-4" onSubmit={onSubmit}>
@@ -141,7 +134,7 @@ export function ReportsPage() {
                   onChange={onFile}
                 />
                 <p id={helpId} className="text-sm text-muted">
-                  Storage is not connected. Files are not saved.
+                  Only the name is listed. The file is not uploaded or stored.
                 </p>
               </div>
               {error ? (
@@ -150,80 +143,12 @@ export function ReportsPage() {
                 </p>
               ) : null}
               <Button type="submit" className="min-h-10 self-start">
-                Add to demo list
+                Add to list
               </Button>
             </form>
           </CardContent>
         </Card>
-
-        {localDocs.length > 0 ? (
-          <div className="flex flex-col gap-3">
-            <h3 className="text-sm font-semibold text-ink">Added in this session</h3>
-            <ul className="flex flex-col gap-3" aria-live="polite">
-              {localDocs.map((document) => (
-                <li key={document.id}>
-                  <Card >
-                    <CardHeader>
-                      <div className="flex flex-wrap items-start justify-between gap-3">
-                        <div className="min-w-0">
-                          <CardTitle>{document.name}</CardTitle>
-                          <CardDescription>
-                            {KIND_LABEL[document.kind]} · This session · {document.sizeLabel}
-                          </CardDescription>
-                        </div>
-                        <Badge tone={KIND_TONE[document.kind]}>{KIND_LABEL[document.kind]}</Badge>
-                      </div>
-                    </CardHeader>
-                    <CardContent className="flex flex-col items-start gap-3">
-                      <p className="text-sm text-muted">
-                        Storage is not connected. Files are not saved.
-                      </p>
-                      <Button type="button" variant="outline" size="sm" className="min-h-10" disabled>
-                        Preview unavailable in demo
-                      </Button>
-                    </CardContent>
-                  </Card>
-                </li>
-              ))}
-            </ul>
-          </div>
-        ) : null}
-      </section>
-
-      <section className="flex flex-col gap-5">
-        <SectionHeading title="Document history" lede={documentsPlaceholderNote} />
-        {history.length === 0 ? (
-          <EmptyState title="No documents in the demo library.">
-            Prescriptions and lab reports for this chart will be listed here. Previews stay unavailable.
-          </EmptyState>
-        ) : (
-          <ul className="flex flex-col gap-3">
-            {history.map((document) => (
-              <li key={document.id}>
-                <Card >
-                  <CardHeader>
-                    <div className="flex flex-wrap items-start justify-between gap-3">
-                      <div className="min-w-0">
-                        <CardTitle>{document.name}</CardTitle>
-                        <CardDescription>
-                          {KIND_LABEL[document.kind]} · {formatDate(document.uploadedAt)} ·{" "}
-                          {document.sizeLabel}
-                        </CardDescription>
-                      </div>
-                      <Badge tone={KIND_TONE[document.kind]}>{KIND_LABEL[document.kind]}</Badge>
-                    </div>
-                  </CardHeader>
-                  <CardContent>
-                    <Button type="button" variant="outline" size="sm" className="min-h-10" disabled>
-                      Preview unavailable in demo
-                    </Button>
-                  </CardContent>
-                </Card>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
+      </div>
     </div>
   );
 }

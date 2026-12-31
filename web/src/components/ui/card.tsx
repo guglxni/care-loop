@@ -6,11 +6,11 @@ export function Card({ className, ...props }: HTMLAttributes<HTMLDivElement>) {
 }
 
 export function CardHeader({ className, ...props }: HTMLAttributes<HTMLDivElement>) {
-  return <div className={cn("flex flex-col gap-1.5 px-6 pt-6", className)} {...props} />
+  return <div className={cn("flex flex-col gap-1.5 px-5 pt-5 md:px-6 md:pt-6", className)} {...props} />
 }
 
 export function CardTitle({ className, ...props }: HTMLAttributes<HTMLHeadingElement>) {
-  return <h2 className={cn("text-base font-medium leading-snug text-ink", className)} {...props} />
+  return <h2 className={cn("font-display text-lg font-semibold leading-snug text-ink", className)} {...props} />
 }
 
 export function CardDescription({ className, ...props }: HTMLAttributes<HTMLParagraphElement>) {
@@ -18,5 +18,5 @@ export function CardDescription({ className, ...props }: HTMLAttributes<HTMLPara
 }
 
 export function CardContent({ className, ...props }: HTMLAttributes<HTMLDivElement>) {
-  return <div className={cn("px-6 py-6", className)} {...props} />
+  return <div className={cn("px-5 py-5 md:px-6 md:py-6", className)} {...props} />
 }

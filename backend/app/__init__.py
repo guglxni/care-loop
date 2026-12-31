@@ -51,10 +51,12 @@ def _register_commands(app: Flask) -> None:
     @app.cli.command("seed")
     def seed_command() -> None:
         """Insert the synthetic development chart. Apply database migrations first."""
-        from app.services.seed_service import seed
+        from app.services.seed_service import seed, seed_morning_doses
 
         with session_scope() as session:
             created = seed(session)
+            if created:
+                seed_morning_doses(session)
         click.echo(
             "Inserted the synthetic Meera Iyer chart."
             if created

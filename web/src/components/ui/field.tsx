@@ -2,7 +2,7 @@ import { forwardRef, type ComponentProps } from "react"
 import { cn } from "@/lib/utils"
 
 const controlClass =
-  "w-full min-w-0 rounded-lg border border-line bg-card px-3 text-base text-ink placeholder:text-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sage focus-visible:ring-offset-2 focus-visible:ring-offset-canvas disabled:cursor-not-allowed disabled:bg-neutral-soft aria-invalid:border-amber"
+  "w-full min-w-0 rounded-lg border border-muted/50 bg-card px-3 text-base text-ink placeholder:text-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sage focus-visible:ring-offset-2 focus-visible:ring-offset-canvas disabled:cursor-not-allowed disabled:bg-neutral-soft aria-invalid:border-amber"
 
 const readOnlyClass = "read-only:bg-neutral-soft"
 

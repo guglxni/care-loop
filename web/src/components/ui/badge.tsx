@@ -2,7 +2,7 @@ import type { HTMLAttributes } from "react"
 import { cn } from "@/lib/utils"
 
 const tones = {
-  neutral: "border border-line bg-neutral-soft text-ink",
+  neutral: "bg-neutral-soft text-ink",
   green: "bg-sage-soft text-sage",
   blue: "bg-calm-soft text-calm",
   amber: "bg-amber-soft text-amber",
@@ -18,7 +18,7 @@ export function Badge({ tone = "neutral", className, ...props }: BadgeProps) {
   return (
     <span
       className={cn(
-        "inline-flex items-center rounded-md px-2 py-1 text-sm font-medium leading-none",
+        "inline-flex items-center rounded-full px-2.5 py-1 text-xs font-semibold leading-none",
         tones[tone],
         className,
       )}

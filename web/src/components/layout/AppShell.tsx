@@ -6,19 +6,23 @@ import {
   Droplet,
   FileText,
   House,
+  Menu,
   Phone,
   Pill,
-  ScrollText,
   UserRound,
+  UsersRound,
+  X,
   type LucideIcon,
 } from "lucide-react"
-import { useEffect, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { NavLink, Outlet, useLocation } from "react-router-dom"
 import { DemoBanner } from "@/components/layout/DemoBanner"
+import { Wordmark } from "@/components/layout/Wordmark"
 import { demoPatient } from "@/data/demo"
 import { cn } from "@/lib/utils"
 
 const RAVI_ID = "a52a0000-0000-4000-8000-000000000052"
+const OPERATOR_PATH = "/demo"
 
 type ShellPerson = {
   name: string
@@ -56,25 +60,37 @@ type NavItem = {
   to: string
   label: string
   icon: LucideIcon
-  end?: boolean
 }
 
-const navItems: NavItem[] = [
-  { to: "/", label: "Today", icon: House, end: true },
-  { to: "/profile", label: "Profile", icon: UserRound },
-  { to: "/glucose", label: "Glucose", icon: Droplet },
-  { to: "/blood-pressure", label: "Blood pressure", icon: Activity },
-  { to: "/ingest", label: "Data sources", icon: Database },
-  { to: "/medications", label: "Medicines", icon: Pill },
-  { to: "/calendar", label: "Calendar", icon: CalendarDays },
-  { to: "/reports", label: "Reports", icon: FileText },
-  { to: "/companion", label: "Companion", icon: Phone },
-  { to: "/demo", label: "Demo", icon: ClipboardList },
-  { to: "/showcase", label: "Showcase", icon: ScrollText },
+const TODAY: NavItem = { to: "/today", label: "Today", icon: House }
+const FAMILY: NavItem = { to: "/family", label: "Family update", icon: UsersRound }
+const MEDICINES: NavItem = { to: "/medications", label: "Medicines", icon: Pill }
+const CHECK_INS: NavItem = { to: "/companion", label: "Check-ins", icon: Phone }
+
+const navGroups: { label: string; items: NavItem[] }[] = [
+  { label: "Overview", items: [TODAY, FAMILY] },
+  {
+    label: "Calls",
+    items: [CHECK_INS, { to: OPERATOR_PATH, label: "Call console", icon: ClipboardList }],
+  },
+  {
+    label: "Chart",
+    items: [
+      MEDICINES,
+      { to: "/glucose", label: "Glucose", icon: Droplet },
+      { to: "/blood-pressure", label: "Blood pressure", icon: Activity },
+      { to: "/calendar", label: "Calendar", icon: CalendarDays },
+      { to: "/reports", label: "Reports", icon: FileText },
+      { to: "/ingest", label: "Data sources", icon: Database },
+      { to: "/profile", label: "Profile", icon: UserRound },
+    ],
+  },
 ]
 
-const focusLink =
-  "no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sage focus-visible:ring-offset-2"
+const tabItems: NavItem[] = [TODAY, { ...FAMILY, label: "Family" }, MEDICINES, CHECK_INS]
+
+const focusRing =
+  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-sage"
 
 function initials(name: string): string {
   const letters = name
@@ -85,121 +101,164 @@ function initials(name: string): string {
   return letters.join("") || "CL"
 }
 
-function navClass(isActive: boolean, compact: boolean) {
-  return cn(
-    "flex min-h-11 items-center gap-2.5 font-medium",
-    focusLink,
-    compact
-      ? "shrink-0 rounded-full px-3.5 text-sm whitespace-nowrap ring-offset-canvas"
-      : "rounded-lg px-3 text-base ring-offset-sidebar",
-    isActive ? "bg-sage-soft text-ink" : "text-muted hover:bg-neutral-soft hover:text-ink",
-  )
+function NavGroups({ onNavigate }: { onNavigate?: () => void }) {
+  return navGroups.map((group) => (
+    <div key={group.label}>
+      <p className="px-3 text-xs font-semibold text-muted">{group.label}</p>
+      <ul className="mt-1.5 flex flex-col gap-0.5">
+        {group.items.map(({ to, label, icon: Icon }) => (
+          <li key={to}>
+            <NavLink
+              to={to}
+              onClick={onNavigate}
+              className={({ isActive }) =>
+                cn(
+                  "flex min-h-10 items-center gap-3 rounded-lg px-3 text-sm font-medium no-underline transition-colors duration-150",
+                  focusRing,
+                  isActive ? "bg-sage-soft text-sage" : "text-ink hover:bg-neutral-soft",
+                )
+              }
+            >
+              <Icon aria-hidden="true" className="size-[1.125rem] shrink-0" strokeWidth={1.9} />
+              {label}
+            </NavLink>
+          </li>
+        ))}
+      </ul>
+    </div>
+  ))
 }
 
-function ShellLink({ item, compact }: { item: NavItem; compact: boolean }) {
-  const Icon = item.icon
+function Person({ person }: { person: ShellPerson | null }) {
   return (
-    <NavLink to={item.to} end={item.end} className={({ isActive }) => navClass(isActive, compact)}>
-      <Icon aria-hidden="true" className="size-5 shrink-0" strokeWidth={1.75} />
-      <span>{item.label}</span>
-    </NavLink>
+    <div className="flex items-center gap-3">
+      <span
+        aria-hidden="true"
+        className="flex size-9 shrink-0 items-center justify-center rounded-full bg-deep text-xs font-semibold text-on-deep"
+      >
+        {initials(person?.name ?? "")}
+      </span>
+      <span className="min-w-0">
+        <span className="block truncate text-sm font-semibold leading-tight text-ink">
+          {person?.name ?? "Loading chart"}
+        </span>
+        {person?.detail ? <span className="mt-0.5 block truncate text-xs text-muted">{person.detail}</span> : null}
+      </span>
+    </div>
   )
 }
 
 export function AppShell() {
-  const onDemo = useLocation().pathname === "/demo"
+  const { pathname } = useLocation()
+  const onDemo = pathname === OPERATOR_PATH
   const demoPerson = useDemoShellPerson(onDemo)
-  const shellName = onDemo ? (demoPerson?.name ?? "") : demoPatient.preferredName
-  const shellDetail = onDemo ? (demoPerson?.detail ?? "") : demoPatient.city
+  const person = onDemo ? demoPerson : { name: demoPatient.preferredName, detail: demoPatient.city }
+  const mainRef = useRef<HTMLElement>(null)
+  const menuRef = useRef<HTMLDialogElement>(null)
+
+  useEffect(() => {
+    mainRef.current?.scrollTo(0, 0)
+  }, [pathname])
+
+  const closeMenu = () => menuRef.current?.close()
 
   return (
-    <div className="relative flex h-dvh flex-col overflow-hidden bg-canvas text-ink">
+    <div className="relative flex h-dvh flex-col overflow-hidden bg-canvas text-ink print:h-auto print:overflow-visible">
       <a
         href="#main"
-        className="absolute top-2 left-4 z-50 -translate-y-24 rounded-lg bg-card px-3 py-2 text-sm font-medium text-ink focus:translate-y-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sage focus-visible:ring-offset-2 focus-visible:ring-offset-canvas"
+        className="absolute top-2 left-4 z-50 -translate-y-24 rounded-lg bg-card px-3 py-2.5 text-sm font-medium text-ink focus:translate-y-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sage"
       >
         Skip to content
       </a>
       <DemoBanner />
-      <div className="flex min-h-0 flex-1">
-        <aside className="hidden min-h-0 w-64 shrink-0 flex-col border-r border-line bg-sidebar md:flex">
-          <div className="px-6 pt-8">
-            <NavLink
-              to="/"
-              end
-              className={cn(
-                focusLink,
-                "inline-flex min-h-11 items-center font-serif text-2xl font-medium tracking-tight text-ink ring-offset-sidebar",
-              )}
-            >
-              Care Loop
-            </NavLink>
-            <p className="mt-1 text-sm text-muted">Personal chart</p>
+      <div className="flex min-h-0 flex-1 print:block">
+        <aside className="hidden min-h-0 w-60 shrink-0 flex-col border-r border-line bg-sidebar lg:flex print-hidden">
+          <div className="px-5 pt-4 pb-3">
+            <Wordmark />
           </div>
-          <NavLink
-            to="/profile"
-            className={cn(
-              focusLink,
-              "mx-3 mt-8 flex min-h-11 items-center gap-3 rounded-xl px-3 py-2.5 ring-offset-sidebar hover:bg-neutral-soft",
-            )}
-          >
-            <span
-              aria-hidden="true"
-              className="flex size-10 shrink-0 items-center justify-center rounded-full bg-sage-soft font-serif text-sm text-sage"
-            >
-              {initials(shellName)}
-            </span>
-            <span className="min-w-0 text-left">
-              <span className="block truncate font-serif text-base font-medium leading-tight text-ink">
-                {shellName || "Loading chart"}
-              </span>
-              {shellDetail ? (
-                <span className="mt-0.5 block truncate text-sm text-muted">{shellDetail}</span>
-              ) : null}
-            </span>
-          </NavLink>
-          <nav aria-label="Primary" className="mt-6 flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto px-3 pb-8">
-            {navItems.map((item) => (
-              <ShellLink key={item.to} item={item} compact={false} />
-            ))}
+          <nav aria-label="Primary" className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto px-2 py-2">
+            <NavGroups />
           </nav>
-        </aside>
-        <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-          <div className="shrink-0 border-b border-line md:hidden">
-            <header className="flex items-center justify-between gap-3 px-4 pt-2">
-              <NavLink
-                to="/"
-                end
-                className={cn(
-                  focusLink,
-                  "inline-flex min-h-11 items-center font-serif text-2xl font-medium tracking-tight text-ink ring-offset-canvas",
-                )}
-              >
-                Care Loop
-              </NavLink>
-              <NavLink
-                to="/profile"
-                className={cn(focusLink, "inline-flex min-h-11 max-w-[46%] items-center ring-offset-canvas")}
-              >
-                <span className="truncate text-sm font-medium text-muted">{shellName || "Loading chart"}</span>
-              </NavLink>
-            </header>
-            <nav
-              aria-label="Primary"
-              className="flex gap-1.5 overflow-x-auto overscroll-x-contain px-4 pt-1 pb-3"
-            >
-              {navItems.map((item) => (
-                <ShellLink key={item.to} item={item} compact />
-              ))}
-            </nav>
+          <div className="border-t border-line px-5 py-4">
+            <p className="sr-only">Open chart</p>
+            <Person person={person} />
           </div>
-          <main id="main" tabIndex={-1} className="min-h-0 min-w-0 flex-1 overflow-auto outline-none">
-            <div className="mx-auto w-full max-w-5xl px-4 py-8 md:px-8 md:py-12">
+        </aside>
+
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+          <header className="flex shrink-0 items-center justify-between gap-3 border-b border-line bg-card px-4 py-1.5 lg:hidden print-hidden">
+            <Wordmark />
+            <Person person={person} />
+          </header>
+          <main
+            id="main"
+            ref={mainRef}
+            tabIndex={-1}
+            className="min-h-0 min-w-0 flex-1 overflow-auto outline-none print:overflow-visible"
+          >
+            <div className="mx-auto w-full max-w-6xl px-4 py-7 md:px-8 md:py-10">
               <Outlet />
             </div>
           </main>
+          <nav
+            aria-label="Primary"
+            className="grid shrink-0 grid-cols-5 border-t border-line bg-card pb-[env(safe-area-inset-bottom)] lg:hidden print-hidden"
+          >
+            {tabItems.map(({ to, label, icon: Icon }) => (
+              <NavLink
+                key={to}
+                to={to}
+                className={({ isActive }) =>
+                  cn(
+                    "flex min-h-14 flex-col items-center justify-center gap-1 text-xs font-medium no-underline",
+                    focusRing,
+                    isActive ? "text-sage" : "text-muted",
+                  )
+                }
+              >
+                <Icon aria-hidden="true" className="size-5" strokeWidth={1.9} />
+                {label}
+              </NavLink>
+            ))}
+            <button
+              type="button"
+              aria-haspopup="dialog"
+              onClick={() => menuRef.current?.showModal()}
+              className={cn(
+                "flex min-h-14 cursor-pointer flex-col items-center justify-center gap-1 text-xs font-medium text-muted",
+                focusRing,
+              )}
+            >
+              <Menu aria-hidden="true" className="size-5" strokeWidth={1.9} />
+              More
+            </button>
+          </nav>
         </div>
       </div>
+
+      <dialog
+        ref={menuRef}
+        aria-label="All pages"
+        onClick={(event) => {
+          if (event.target === event.currentTarget) closeMenu()
+        }}
+        className="mx-auto mt-auto mb-0 max-h-[85dvh] w-full max-w-xl overflow-y-auto rounded-t-2xl bg-card p-0 text-ink backdrop:bg-deep/50 lg:hidden"
+      >
+        <div className="flex flex-col gap-5 px-3 pt-3 pb-6">
+          <div className="flex items-center justify-between pl-3">
+            <h2 className="font-display text-lg font-semibold">All pages</h2>
+            <button
+              type="button"
+              aria-label="Close"
+              onClick={closeMenu}
+              className={cn("flex size-11 cursor-pointer items-center justify-center rounded-full", focusRing)}
+            >
+              <X aria-hidden="true" className="size-5" />
+            </button>
+          </div>
+          <NavGroups onNavigate={closeMenu} />
+        </div>
+      </dialog>
     </div>
   )
 }

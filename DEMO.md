@@ -65,6 +65,13 @@ Flask seed blood pressure (`mmHg`):
 
 ## Walkthrough
 
+> The steps below are the record of the 15 November 2026 session. The screens were redesigned on 31 December 2026, so some names and wording differ:
+>
+> - Today moved from `/` to `/today`. `/` is now the landing page.
+> - Companion is now Check-ins, and Demo is now Call console.
+> - **I've taken it** is now **Taken**. A dose mark is also sent to `POST /api/v1/patients/<id>/adherence`, and the row says whether the chart was updated. A reload still restores the fixture on Today and Medicines, while the family update reads the chart.
+> - `/family` is new. It shows nothing until permission is recorded.
+
 Clicked in the browser at `http://127.0.0.1:5173/` on 15 Nov 2026, with the Vite server already running. Flask was not listening on port 5000 during that pass.
 
 ### 1. Open Today — WORKING

@@ -16,7 +16,6 @@ import { DEMO_TODAY, calendarItems, medications, type DoseSlot } from "@/data/de
 import { useDoseTracker } from "@/state/dose-tracker";
 
 const TIME_ZONE = "Asia/Kolkata";
-const DEMO_CAPTION = "Demo data. Not medical advice.";
 type Kind = "consultation" | "laboratory" | "medication" | "follow_up";
 type KindFilter = "all" | Kind;
 type AgendaItem = {
@@ -375,11 +374,10 @@ export function CalendarPage() {
     .filter((group) => group.items.length > 0);
 
   return (
-    <div className="flex w-full min-w-0 flex-col gap-12 text-ink">
+    <div className="flex w-full min-w-0 flex-col gap-8 text-ink">
       <PageHeader
         title="Calendar"
-        lede={`Week and agenda around ${formatDate(DEMO_TODAY)}. Consultations, laboratory tests, medication times, and follow-ups.`}
-        note={DEMO_CAPTION}
+        lede="Visits, tests, medicine times, and follow-ups."
       />
 
       <section className="flex flex-col gap-5">
@@ -422,7 +420,7 @@ export function CalendarPage() {
                   onClick={() => setDay(date)}
                   className={
                     selected
-                      ? "flex min-h-11 flex-col items-center justify-center rounded-xl border border-ink bg-ink px-1 py-2 text-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sage focus-visible:ring-offset-2 focus-visible:ring-offset-canvas"
+                      ? "flex min-h-11 flex-col items-center justify-center rounded-xl border border-sage bg-sage px-1 py-2 text-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sage focus-visible:ring-offset-2 focus-visible:ring-offset-canvas"
                       : "flex min-h-11 flex-col items-center justify-center rounded-xl border border-line bg-card px-1 py-2 text-ink hover:bg-neutral-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sage focus-visible:ring-offset-2 focus-visible:ring-offset-canvas"
                   }
                 >
@@ -435,7 +433,7 @@ export function CalendarPage() {
           </div>
         </div>
         <p className="text-sm text-muted">
-          Blue mark: still ahead in the demo. Quiet mark: already on the record.
+          Blue bar: still to come. Grey bar: done.
         </p>
       </section>
 
@@ -461,7 +459,7 @@ export function CalendarPage() {
             {weekGroups.map((group) => (
               <div key={group.date} className="flex flex-col gap-3">
                 {day === "week" ? (
-                  <p className="font-serif text-base font-medium text-ink">{formatDate(group.date)}</p>
+                  <p className="font-display text-base font-semibold text-ink">{formatDate(group.date)}</p>
                 ) : null}
                 {agendaBlocks(group.items).map((block) =>
                   block.type === "visit" ? (

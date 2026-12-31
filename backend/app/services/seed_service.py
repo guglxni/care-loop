@@ -6,6 +6,7 @@ from datetime import date, datetime
 from sqlalchemy.orm import Session
 
 from app.models import (
+    AdherenceLog,
     CarePlan,
     Condition,
     Consultation,
@@ -291,6 +292,27 @@ def seed(session: Session) -> bool:
     _ensure_participant_phone(session)
     session.commit()
     return True
+
+
+def seed_morning_doses(session: Session) -> None:
+    """Add the two doses the app shows as taken on the demo day.
+
+    Kept apart from ``seed`` because most tests need a chart with no dose
+    reports on it.
+    """
+    session.add_all(
+        AdherenceLog(
+            patient_id=PATIENT_ID,
+            medication_id=medication_id,
+            schedule_time=_at("2026-11-15T08:00:00+05:30"),
+            reported_status="taken",
+            reported_reason=None,
+            recorded_at=_at("2026-11-15T08:11:00+05:30"),
+            source="app",
+        )
+        for medication_id in (METFORMIN_ID, TELMISARTAN_ID)
+    )
+    session.commit()
 
 
 def _ensure_participant_phone(session: Session) -> bool:
